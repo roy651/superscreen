@@ -11,6 +11,7 @@ import { loadWeather } from '../lib/weather.js';
 import { loadNews } from '../lib/news.js';
 import { fontsCss } from '../lib/fonts.js';
 import { googleRoute, googleFeeds, addTargets, addEvent } from '../lib/google.js';
+import { understand } from '../lib/voice.js';
 import { effective, view, change, SettingsError } from '../lib/settings.js';
 import * as cfg from '../lib/config.js';
 
@@ -87,7 +88,7 @@ const liveNews = process.argv.includes('--live-news');
 if (liveNews) await refreshNews();
 
 const state = () => ({
-  ...(({ feeds, newsSeconds, fonts, alerts, screensaverMinutes }) => ({ news: { items: feeds.length ? news : [], seconds: newsSeconds }, fonts, alerts, screensaverMinutes }))(effective(saved)),
+  ...(({ feeds, newsSeconds, fonts, alerts, screensaverMinutes, voiceReplies }) => ({ news: { items: feeds.length ? news : [], seconds: newsSeconds }, fonts, alerts, screensaverMinutes, voiceReplies }))(effective(saved)),
   version: 'dev', today: todayInTz(), tz: cfg.TZ, place: cfg.HOME.name, household: cfg.HOUSEHOLD,
   people: cfg.PEOPLE, family: cfg.FAMILY, events: laneEvents(real?.byCal || byCal, lanes),
   calendars: { configured: 1, errors: [], reconnect: real?.reconnect || [], addTo: real ? addTargets(saved) : [{ id: 'demo', name: 'יומן לדוגמה', person: a }] }, weather, items, usuals: cfg.USUALS, chores: cfg.CHORES,
@@ -136,7 +137,16 @@ http.createServer(async (req, res) => {
     }
     if (p === 'state' || p === 'refresh') return json(state());
     if (p === 'items' && req.method === 'GET') return json({ items });
-    if (p === 'items') { if (!items.some((i) => !i.done && i.list === body.list && i.text.toLowerCase() === body.text.trim().toLowerCase())) items.push({ id: randomUUID(), list: body.list, text: body.text.trim(), done: false, created_at: new Date().toISOString() }); return json({ items }); }
+    const addItem = (list, text) => { if (!items.some((i) => !i.done && i.list === list && i.text.toLowerCase() === text.toLowerCase())) items.push({ id: randomUUID(), list, text, done: false, created_at: new Date().toISOString() }); };
+    if (p === 'items') { addItem(body.list, body.text.trim()); return json({ items }); }
+    if (p === 'voice') {
+      try {
+        const plan = await understand({ text: body.text, apiKey: effective(saved).jokeKey, state: state() });
+        plan.add.forEach((a) => addItem(a.list, a.text));
+        items = items.map((i) => (plan.check.includes(i.id) ? { ...i, done: true } : i));
+        return json({ ...plan, items });
+      } catch (err) { res.statusCode = err instanceof SettingsError ? 400 : 500; return json({ error: err.message }); }
+    }
     if (p === 'items/toggle') { items = items.map((i) => (i.id === body.id ? { ...i, done: !i.done } : i)); return json({ items }); }
     if (p === 'items/clear') { items = items.filter((i) => !(i.list === body.list && i.done)); return json({ items }); }
     if (p === 'items/delete') { items = items.filter((i) => i.id !== body.id); return json({ items }); }

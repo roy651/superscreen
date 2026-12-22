@@ -21,6 +21,7 @@
 - **רשימות:** קניות ומשימות שמסמנים ישירות על הקיר, ודף לטלפון (`/lists`) להוספה מהסופר. אפשר להשתמש במסד הנתונים המובנה או לסנכרן עם [Todoist](https://todoist.com).
 - **תמונות:** אחרי שלוש דקות בלי מגע, המסך הופך למצגת מאלבום משותף ב־Google Photos. תמונות לאורך מוצגות בזוגות, ותמונות מ״היום לפני שנה״ מופיעות לעיתים קרובות יותר.
 - **תיבת הודעות ל־AI:** העוזר שלכם (ChatGPT,‏ Claude, סקריפט, כל מה שיודע לשלוח בקשת רשת) יכול לפרסם על המסך תקציר יומי ותזכורות. ראו [docs/ai-inbox.md](docs/ai-inbox.md).
+- **דיבור:** הקישו על **דברו** ואמרו ״תוסיפו חלב וביצים״, ״קנינו לחם״, ״מה יש לנו מחר?״ או ״רופא שיניים ביום חמישי בארבע״. הרשימות מתעדכנות מיד, ואירוע ליומן מחכה לאישור שלכם. צריך מפתח API של Claude. זיהוי הדיבור הוא של הדפדפן: הוא עובד ב־Chrome, וברוב אפליקציות הקיוסק לא; שם מקלידים, או מדברים דרך המיקרופון של המקלדת. את המודל בוחרים ב־`VOICE_MODEL` שב־`lib/config.js`.
 - **חדשות:** כותרות מתחלפות מאתרי החדשות שתבחרו (הארץ, ynet, וואלה, מעריב, mako, או כל כתובת RSS).
 - **ימי הולדת וספירה לאחור:** ״🎂 סבא בעוד 3 ימים״ ו״✈️ חופשה בים בעוד 12 יום״ מתחת לתאריך, וכרטיס תזכורת ביום עצמו.
 - **הבדיחה היומית:** בדיחה שמתאימה לילדים, עם תשובה שמתגלה בהקשה. היא מגיעה מרשימה מובנית של 78 בדיחות בעברית, או נכתבת במיוחד על ידי Claude אם מוסיפים מפתח API של Anthropic.
@@ -126,6 +127,7 @@ lib/calendar.js     reads iCal feeds, sorts events into people's columns
 lib/weather.js      Open-Meteo forecast (free, no key) + the plain-Hebrew tip
 lib/lists.js        shopping/to-do, in Postgres or Todoist
 lib/photos.js       Google Photos shared album → image list
+lib/voice.js        the voice button: Claude turns speech into list changes, events and answers
 lib/news.js         rotating headlines from RSS feeds
 lib/settings.js     the settings page: defaults, saved choices, encrypted keys
 lib/fonts.js        the font pairs

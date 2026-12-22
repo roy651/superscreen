@@ -465,7 +465,7 @@ function toast(msg) {
 }
 
 // ── sheets ───────────────────────────────────────────────
-function closeSheet() { $('#sheet').classList.remove('is-on'); $('#sheet').innerHTML = ''; }
+function closeSheet() { stopVoice(); $('#sheet').classList.remove('is-on'); $('#sheet').innerHTML = ''; }
 
 function openAdd(list) {
   const sheet = $('#sheet');
@@ -497,21 +497,23 @@ function openAdd(list) {
 
 // New event, saved to a Google calendar chosen in the settings.
 const LENGTHS = [[30, 'חצי שעה'], [60, 'שעה'], [120, 'שעתיים'], [0, 'כל היום']];
-function openNewEvent() {
+// `draft` fills the form in (from the voice button); `then` runs after saving or cancelling.
+function openNewEvent(draft, then) {
   const now = new Date(), next = new Date(+now + 60 * MIN);
   next.setMinutes(0, 0, 0);
   const cals = S.calendars.addTo;
-  const pick = { calendar: cals[0].id, date: dayKey(next), minutes: 60 };
+  const pick = { calendar: draft?.calendar || cals[0].id, date: draft?.date || dayKey(next), minutes: draft?.minutes ?? 60 };
+  const lengths = LENGTHS.some(([m]) => m === pick.minutes) ? LENGTHS : [[pick.minutes, `${pick.minutes} דקות`], ...LENGTHS];
   const days = Array.from({ length: 7 }, (_, i) => addDays(now, i));
   const chips = (key, list) => `<div class="chips pick">${list.map(([v, label, style]) => `<button type="button" class="chip ${String(pick[key]) === String(v) ? 'on' : ''}" ${style ? `style="${style}"` : ''} data-pick="${key}" data-value="${esc(v)}">${label}</button>`).join('')}`;
   const sheet = $('#sheet');
   sheet.innerHTML = `<form class="sheet-card sheet-new">
-    <h2>אירוע חדש</h2>
-    <div class="sheet-row"><input id="evTitle" autocomplete="off" maxlength="200" placeholder="למשל: רופא שיניים" aria-label="שם האירוע"></div>
+    <h2>${draft ? 'לשמור ביומן?' : 'אירוע חדש'}</h2>
+    <div class="sheet-row"><input id="evTitle" autocomplete="off" maxlength="200" placeholder="למשל: רופא שיניים" value="${esc(draft?.title || '')}" aria-label="שם האירוע"></div>
     <div class="label">מתי</div>
     ${chips('date', days.map((d, i) => [dayKey(d), i === 0 ? 'היום' : i === 1 ? 'מחר' : `${dayName(d)} ${d.getDate()}`]))}<input type="date" id="evDate" min="${dayKey(now)}" value="${pick.date}" aria-label="תאריך אחר"></div>
     <div class="label">שעה ומשך</div>
-    ${chips('minutes', LENGTHS)}<input type="time" id="evTime" value="${pad(next.getHours())}:00" aria-label="שעת התחלה"></div>
+    ${chips('minutes', lengths)}<input type="time" id="evTime" value="${draft?.time || `${pad(next.getHours())}:00`}" ${pick.minutes ? '' : 'hidden'} aria-label="שעת התחלה"></div>
     ${cals.length > 1 ? `<div class="label">יומן</div>${chips('calendar', cals.map((c) => [c.id, `${esc(person(c.person).name)} · ${inline(c.name)}`, colorVars(person(c.person))]))}</div>` : ''}
     <div class="sheet-end"><p class="sheet-err" role="alert"></p><button type="button" class="btn btn--ghost" data-close>ביטול</button><button class="btn">שמירה</button></div>
   </form>`;
@@ -524,7 +526,7 @@ function openNewEvent() {
   $('#evTitle').oninput = () => { $('.sheet-err', sheet).textContent = ''; };
   $('#evDate').onchange = (ev) => mark('date', ev.target.value);
   sheet.onclick = (ev) => {
-    if (ev.target === sheet || ev.target.closest('[data-close]')) return closeSheet();
+    if (ev.target === sheet || ev.target.closest('[data-close]')) { closeSheet(); return then?.(); }
     const b = ev.target.closest('[data-pick]');
     if (!b) return;
     mark(b.dataset.pick, b.dataset.pick === 'minutes' ? Number(b.dataset.value) : b.dataset.value);
@@ -541,8 +543,95 @@ function openNewEvent() {
       closeSheet();
       render();
       toast(`נוסף ליומן: ${title}`);
+      then?.();
     } catch (e) { err.textContent = e.detail && e.status === 400 ? e.detail : 'לא הצלחנו לשמור. נסו שוב.'; save.disabled = false; }
   };
+}
+
+// ── voice ────────────────────────────────────────────────
+// The browser turns speech into text where it can (Chrome; not most kiosk apps). Otherwise people type, or use
+// the microphone on the on-screen keyboard. Either way the text goes to /api/voice.
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let listening = null;
+function stopVoice() {
+  if (listening) { const r = listening; listening = null; r.onresult = r.onerror = r.onend = null; r.abort(); }
+  window.speechSynthesis?.cancel();
+}
+function say(text) {
+  if (!S.voiceReplies || !text || !window.speechSynthesis) return;
+  const voice = speechSynthesis.getVoices().find((v) => /^(he|iw)\b/i.test(v.lang));
+  if (!voice) return; // reading Hebrew with a foreign voice is gibberish
+  const u = new SpeechSynthesisUtterance(text);
+  u.voice = voice; u.lang = voice.lang;
+  speechSynthesis.speak(u);
+}
+const HEAR_ERRORS = { 'not-allowed': 'אין הרשאה למיקרופון. אפשרו אותו בדפדפן, או הקלידו.', 'service-not-allowed': 'הדפדפן הזה לא מאפשר זיהוי דיבור. אפשר להקליד.', 'language-not-supported': 'הדפדפן הזה לא מבין עברית. אפשר להקליד.',
+  'audio-capture': 'לא מצאנו מיקרופון. אפשר להקליד.', network: 'זיהוי הדיבור לא זמין כרגע. אפשר להקליד.', 'no-speech': 'לא שמענו כלום. הקישו על המיקרופון ונסו שוב.' };
+
+function openVoice() {
+  const sheet = $('#sheet');
+  stopVoice();
+  window.speechSynthesis?.getVoices(); // some browsers load the voices only once asked
+  sheet.innerHTML = `<form class="sheet-card sheet-voice">
+    <div class="v-top">${Recognition ? `<button type="button" class="v-mic" aria-label="דיבור"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>` : ''}<p class="v-say" role="status"></p></div>
+    <div class="sheet-row"><input id="voiceText" autocomplete="off" maxlength="500" placeholder="תוסיפו חלב וביצים לקניות" aria-label="מה לעשות"><button class="btn">שליחה</button><button type="button" class="btn btn--ghost" data-close>סיום</button></div>
+    <div class="v-hints">״מה יש לנו מחר?״ · ״קנינו חלב״ · ״רופא שיניים ביום חמישי בארבע״</div>
+  </form>`;
+  sheet.classList.add('is-on');
+  const input = $('#voiceText'), mic = $('.v-mic', sheet), status = $('.v-say', sheet), send = $('form .btn', sheet);
+  const tell = (text, cls = '') => { status.textContent = text; status.className = `v-say ${cls}`; lastTouch = Date.now(); };
+  const open = () => sheet.contains(status); // the sheet may have been closed while waiting
+
+  async function submit() {
+    const text = input.value.trim();
+    if (!text || send.disabled) return;
+    stopVoice();
+    mic?.classList.remove('is-on');
+    send.disabled = true;
+    tell('רגע…', 'is-busy');
+    try {
+      const plan = await api('voice', { method: 'POST', body: { text } });
+      S.items = plan.items;
+      render();
+      if (!open()) return;
+      tell(plan.reply || 'בוצע.');
+      say(plan.reply);
+      input.value = '';
+      const drafts = [...plan.events];
+      const nextDraft = () => { if (drafts.length) openNewEvent(drafts.shift(), nextDraft); };
+      if (drafts.length) setTimeout(() => open() && nextDraft(), 1200); // time to see the answer first
+    } catch (err) {
+      if (open()) tell(err.status === 400 && err.detail ? err.detail : 'משהו השתבש. נסו שוב.', 'is-error');
+    }
+    send.disabled = false;
+  }
+
+  function listen() {
+    stopVoice();
+    const r = listening = new Recognition();
+    r.lang = 'he-IL'; r.interimResults = true; r.maxAlternatives = 1;
+    let problem = '';
+    r.onresult = (ev) => { lastTouch = Date.now(); input.value = [...ev.results].map((x) => x[0].transcript).join('').trim(); };
+    r.onerror = (ev) => { problem = HEAR_ERRORS[ev.error] || HEAR_ERRORS.network; };
+    r.onend = () => {
+      listening = null;
+      mic.classList.remove('is-on');
+      if (problem) return tell(problem, 'is-error');
+      if (input.value.trim()) submit(); else tell(HEAR_ERRORS['no-speech']);
+    };
+    input.value = '';
+    try { r.start(); } catch { listening = null; return tell(HEAR_ERRORS.network, 'is-error'); }
+    mic.classList.add('is-on');
+    tell('מקשיבים…');
+  }
+
+  sheet.querySelector('form').onsubmit = (ev) => { ev.preventDefault(); submit(); };
+  input.onfocus = () => { if (listening) { stopVoice(); mic.classList.remove('is-on'); tell('אפשר להקליד.'); } };
+  sheet.onclick = (ev) => {
+    if (ev.target === sheet || ev.target.closest('[data-close]')) return closeSheet();
+    if (ev.target.closest('.v-mic') && !send.disabled) { if (listening) listening.stop(); else listen(); }
+  };
+  if (Recognition) listen(); else { tell('כתבו מה תרצו, או הקישו על המיקרופון שבמקלדת.'); input.focus(); }
 }
 
 function openEvent(id) {
@@ -603,6 +692,7 @@ document.addEventListener('click', async (ev) => {
     return;
   }
   if (t.dataset.add) return openAdd(t.dataset.add);
+  if (t.dataset.voice !== undefined) return openVoice();
   if (t.dataset.newEvent !== undefined) return openNewEvent();
   if (t.dataset.ev) return openEvent(t.dataset.ev);
   if (t.dataset.item) {

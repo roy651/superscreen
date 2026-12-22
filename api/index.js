@@ -9,6 +9,7 @@ import { loadNews } from '../lib/news.js';
 import { fontsCss } from '../lib/fonts.js';
 import { effective, view, change, SettingsError } from '../lib/settings.js';
 import { googleRoute, googleFeeds, addTargets, addEvent } from '../lib/google.js';
+import { understand } from '../lib/voice.js';
 import { postNote, activeNotes, dismissNote } from '../lib/notes.js';
 import { upcomingBirthdays, saveBirthdays, allBirthdays, deleteBirthday } from '../lib/birthdays.js';
 import { listItems, addItem, toggleItem, deleteItem, clearChecked, useTodoist } from '../lib/lists.js';
@@ -66,7 +67,7 @@ async function state() {
     countdowns: COUNTDOWNS.filter((c) => c.date >= today),
     photos, notes,
     news: { items: news?.items || [], seconds: set.newsSeconds },
-    fonts: set.fonts, alerts: set.alerts, screensaverMinutes: set.screensaverMinutes,
+    fonts: set.fonts, alerts: set.alerts, screensaverMinutes: set.screensaverMinutes, voiceReplies: set.voiceReplies,
     birthdays: birthdays.map(({ name, date, in: n, turns }) => ({ name, date, in: n, turns })),
   };
 }
@@ -120,6 +121,18 @@ export default {
         const { id } = await request.json();
         await deleteItem(String(id));
         return json({ items: await listItems() });
+      }
+      if (path === 'voice' && request.method === 'POST') {
+        const { text } = await request.json();
+        try {
+          const plan = await understand({ text, apiKey: effective(await getSettings()).jokeKey, state: await state() });
+          for (const a of plan.add) await addItem(a.list, a.text);
+          for (const id of plan.check) await toggleItem(id);
+          return json({ ...plan, items: await listItems() });
+        } catch (err) {
+          if (err instanceof SettingsError) return json({ error: err.message }, 400);
+          throw err;
+        }
       }
       if (path === 'google' || path.startsWith('google/')) return await googleRoute(path, request, googleStore);
       if (path === 'events' && request.method === 'POST') {
