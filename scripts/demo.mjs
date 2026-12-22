@@ -1,6 +1,8 @@
 // Demo mode: runs the screen on your computer with made-up events, lists and photos.
 // No accounts, no database. Real weather for HOME if you're online.
 //   npm run demo   →   open http://localhost:4180/?k=demo
+// What you set up (settings, lists, events moved between people) is kept in .local/home.json, which git ignores.
+// --fresh starts from the made-up family and saves nothing.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,10 +18,20 @@ import { effective, view, change, SettingsError } from '../lib/settings.js';
 import * as cfg from '../lib/config.js';
 
 try { process.loadEnvFile('.env'); } catch {} // optional: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, to try the sign-in
-process.env.FRAME_TOKEN ||= 'demo'; // encrypts what you enter on the settings page; kept in memory only
-let saved = {};
+process.env.FRAME_TOKEN ||= 'demo'; // encrypts what you enter on the settings page; 'demo' is no secret, so treat .local/home.json as private
+const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
+const HOME_FILE = path.join(ROOT, '.local', 'home.json');
+const fresh = process.argv.includes('--fresh');
+let kept = {};
+if (!fresh && fs.existsSync(HOME_FILE)) {
+  try { kept = JSON.parse(fs.readFileSync(HOME_FILE, 'utf8')); } catch (err) {
+    console.error(`Can't read ${HOME_FILE} (${err.message}). Nothing was changed. Fix or move that file, or run with --fresh.`);
+    process.exit(1);
+  }
+}
+let saved = kept.settings || {};
 const PORT = Number(process.env.PORT) || 4180;
-const PUBLIC = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public');
+const PUBLIC = path.join(ROOT, 'public');
 
 // ── made-up data ────────────────────────────────────────────
 const at = (dayOffset, h, m = 0) => { const d = new Date(); d.setDate(d.getDate() + dayOffset); d.setHours(h, m, 0, 0); return d; };
@@ -47,8 +59,8 @@ const byCal = { demo: [
 let real = null;
 async function refreshEvents() { real = googleFeeds(saved).length ? await loadCalendars(real, googleFeeds(saved)) : null; }
 const googleStore = { get: async () => saved, save: async (s) => { saved = s; await refreshEvents(); } };
-let lanes = {};
-let items = [
+let lanes = kept.lanes || {};
+let items = kept.items || [
   ...['חלב', 'ביצים', 'בננות', 'קפה', 'סבון כלים', 'נרות יום הולדת'].map((text, i) => ({ list: 'shopping', text, done: i === 3 })),
   ...['להזמין טיסות', 'להחזיר ספרים לספרייה', 'לקבוע טיפול לרכב'].map((text) => ({ list: 'todo', text, done: false })),
 ].map((i) => ({ id: randomUUID(), created_at: new Date().toISOString(), done_at: null, ...i }));
@@ -87,6 +99,25 @@ async function refreshNews() {
 const liveNews = process.argv.includes('--live-news');
 if (liveNews) await refreshNews();
 
+// Reconnect what was set up last time. Anything that can't be reached keeps its sample data.
+if (googleFeeds(saved).length) { console.log('Loading your calendars…'); await refreshEvents().catch((err) => console.log(`(calendars failed: ${err.message})`)); }
+if (saved.album) await loadAlbum(effective(saved).albumUrl).then((p) => { photos = p; }, (err) => console.log(`(photo album failed: ${err.message})`));
+if (!liveNews && (saved.sites || saved.custom?.length)) await refreshNews();
+
+// Written to a second file first, so a crash halfway can't damage the real one.
+const snapshot = () => JSON.stringify({ settings: saved, lanes, items }, null, 2);
+let written = snapshot();
+function keep() {
+  const now = snapshot();
+  if (fresh || now === written) return;
+  try {
+    fs.mkdirSync(path.dirname(HOME_FILE), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(`${HOME_FILE}.tmp`, now, { mode: 0o600 });
+    fs.renameSync(`${HOME_FILE}.tmp`, HOME_FILE);
+    written = now;
+  } catch (err) { console.error(`Couldn't save to ${HOME_FILE}: ${err.message}`); }
+}
+
 const state = () => ({
   ...(({ feeds, newsSeconds, fonts, alerts, screensaverMinutes, voiceReplies, people, household }) => ({ news: { items: feeds.length ? news : [], seconds: newsSeconds }, fonts, alerts, screensaverMinutes, voiceReplies, people, household }))(effective(saved)),
   version: 'dev', today: todayInTz(), tz: cfg.TZ, place: cfg.HOME.name,  family: cfg.FAMILY, events: laneEvents(real?.byCal || byCal, lanes, effective(saved).people),
@@ -107,6 +138,7 @@ http.createServer(async (req, res) => {
   body = body && req.headers['content-type']?.includes('json') ? JSON.parse(body) : {};
 
   if (url.pathname.startsWith('/api/')) {
+    res.on('finish', keep);
     const p = url.pathname.slice(5);
     if (p === 'fonts.css') { res.setHeader('Content-Type', 'text/css; charset=utf-8'); return res.end(fontsCss(url.searchParams.get('pair'))); }
     if (p === 'version') return json({ version: 'dev' });
@@ -169,4 +201,5 @@ Superscreen is running. Open these in your browser:
   Wall screen:  http://localhost:${PORT}/?k=demo
   Phone lists:  http://localhost:${PORT}/lists?k=demo
   Settings:     http://localhost:${PORT}/settings?k=demo
+${fresh ? 'Nothing you change will be saved (--fresh).' : 'Your settings and lists are saved in .local/home.json, on this computer only.'}
 Keep this window open. Press Ctrl+C to stop.`));
