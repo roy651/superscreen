@@ -8,10 +8,10 @@
 
 ## הגדרה
 
-1. צרו מפתח אקראי שני (למשל, הריצו `openssl rand -hex 24`) והוסיפו אותו ל־Vercel בשם `INBOX_TOKEN`. פרסמו מחדש. המפתח הזה יכול **רק לפרסם הודעות**: הוא לא יכול לקרוא את היומן או הרשימות. לכן בטוח לתת אותו ל־AI.
+1. צרו מפתח אקראי שני (למשל, הריצו `openssl rand -hex 24`) והוסיפו אותו ל־`.env` בשם `INBOX_TOKEN`. הריצו `npm run deploy`. המפתח הזה יכול **רק לפרסם הודעות**: הוא לא יכול לקרוא את היומן או הרשימות. לכן בטוח לתת אותו ל־AI.
 2. בחרו איך העוזר יפרסם:
-   - **בקשת רשת (הכי טוב):** בקשת `POST` אל `https://your-project.vercel.app/api/inbox` עם הכותרת `Authorization: Bearer INBOX_TOKEN` וגוף JSON (למטה).
-   - **טופס (לעוזרים שיודעים רק לגלוש):** שיפתח את `https://your-project.vercel.app/inbox?k=INBOX_TOKEN`, ימלא את הטופס וישלח.
+   - **בקשת רשת (הכי טוב):** בקשת `POST` אל `https://your-project.web.app/api/inbox` עם הכותרת `Authorization: Bearer INBOX_TOKEN` וגוף JSON (למטה).
+   - **טופס (לעוזרים שיודעים רק לגלוש):** שיפתח את `https://your-project.web.app/inbox?k=INBOX_TOKEN`, ימלא את הטופס וישלח.
 3. תנו לעוזר את ההוראות שבהמשך ותזמנו אותו.
 
 ## מה לשלוח
@@ -51,7 +51,7 @@ post a fresh digest to the display. You can also post reminders when something n
 
 Write everything that appears on the display in natural, everyday Hebrew, with 24-hour times.
 
-How to post: send POST https://[your-project].vercel.app/api/inbox
+How to post: send POST https://[your-project].web.app/api/inbox
 with header "Authorization: Bearer [INBOX_TOKEN]" and a JSON body:
   {"kind": "digest", "title": "...", "text": "..."}
   {"kind": "reminder", "title": "...", "text": "...", "who": "[שם]", "urgent": false}

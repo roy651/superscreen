@@ -1,0 +1,31 @@
+{
+  "firestore": { "database": "(default)", "location": "europe-west1", "rules": "firestore.rules" },
+  "functions": [{
+    "source": ".",
+    "codebase": "default",
+    "ignore": ["node_modules", ".git", ".local", ".env", ".env.*", ".firebaserc", "public", "test", "docs", "scripts", "*.log"]
+  }],
+  "hosting": {
+    "public": "public",
+    "ignore": ["**/.*"],
+    "rewrites": [
+      { "source": "/api/**", "function": { "functionId": "api", "region": "europe-west1" } },
+      { "source": "/lists", "destination": "/lists.html" },
+      { "source": "/settings", "destination": "/settings.html" },
+      { "source": "/inbox", "destination": "/inbox.html" }
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          { "key": "Content-Security-Policy", "value": "default-src 'self'; img-src * data:; media-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'" },
+          { "key": "Referrer-Policy", "value": "no-referrer" },
+          { "key": "X-Content-Type-Options", "value": "nosniff" }
+        ]
+      },
+      { "source": "**/*.@(js|css|html|json)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+      { "source": "/@(|lists|settings|inbox)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+    ]
+  },
+  "emulators": { "functions": { "port": 5001 }, "firestore": { "port": 8080 }, "hosting": { "port": 5000 }, "ui": { "enabled": false }, "singleProjectMode": true }
+}

@@ -18,7 +18,7 @@ import { effective, view, change, SettingsError } from '../lib/settings.js';
 import * as cfg from '../lib/config.js';
 
 try { process.loadEnvFile('.env'); } catch {} // optional: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, to try the sign-in
-process.env.FRAME_TOKEN ||= 'demo'; // encrypts what you enter on the settings page; 'demo' is no secret, so treat .local/home.json as private
+process.env.FRAME_TOKEN = 'demo'; // encrypts what you enter on the settings page (scripts/deploy.mjs relies on this value); it's no secret, so treat .local/home.json as private
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
 const HOME_FILE = path.join(ROOT, '.local', 'home.json');
 const fresh = process.argv.includes('--fresh');
@@ -64,7 +64,7 @@ let items = kept.items || [
   ...['חלב', 'ביצים', 'בננות', 'קפה', 'סבון כלים', 'נרות יום הולדת'].map((text, i) => ({ list: 'shopping', text, done: i === 3 })),
   ...['להזמין טיסות', 'להחזיר ספרים לספרייה', 'לקבוע טיפול לרכב'].map((text) => ({ list: 'todo', text, done: false })),
 ].map((i) => ({ id: randomUUID(), created_at: new Date().toISOString(), done_at: null, ...i }));
-let notes = { digest: null, reminders: [{ id: 1, title: 'להחזיר ספרים לספרייה עד שישי', body: 'שלושה ספרים בסלסלה ליד הדלת.', who: '', urgent: false, created_at: new Date().toISOString() }] };
+let notes = { digest: null, reminders: [{ id: '1', title: 'להחזיר ספרים לספרייה עד שישי', body: 'שלושה ספרים בסלסלה ליד הדלת.', who: '', urgent: false, created_at: new Date().toISOString() }] };
 if (process.argv.includes('--digest')) {
   notes.digest = { id: 2, created_at: new Date().toISOString(), title: 'צהריים עמוסים, ערב רגוע',
     body: `${cfg.PEOPLE[0].name} – סטנדאפ בבוקר, סקירת תכנון אחרי הצהריים ורופא שיניים ב־16:00.\n${cfg.PEOPLE[1].name} – איסוף מהגן ב־15:00 ושחייה ב־17:00.\nארוחת ערב עם השכנים ב־18:30.\n- **לארוז תיק שחייה**\n- לקנות נרות יום הולדת` };
@@ -120,7 +120,7 @@ function keep() {
 
 const state = () => ({
   ...(({ feeds, newsSeconds, fonts, alerts, screensaverMinutes, voiceReplies, people, household }) => ({ news: { items: feeds.length ? news : [], seconds: newsSeconds }, fonts, alerts, screensaverMinutes, voiceReplies, people, household }))(effective(saved)),
-  version: 'dev', today: todayInTz(), tz: cfg.TZ, place: cfg.HOME.name,  family: cfg.FAMILY, events: laneEvents(real?.byCal || byCal, lanes, effective(saved).people),
+  today: todayInTz(), tz: cfg.TZ, place: cfg.HOME.name,  family: cfg.FAMILY, events: laneEvents(real?.byCal || byCal, lanes, effective(saved).people),
   calendars: { configured: 1, errors: [], reconnect: real?.reconnect || [], addTo: real ? addTargets(saved) : [{ id: 'demo', name: 'יומן לדוגמה', person: a }] }, weather, items, usuals: cfg.USUALS, chores: cfg.CHORES,
   joke: { setup: 'איך קוראים לדינוזאור שישן חזק?', punchline: 'נוחרוזאור!', emoji: '🦕' },
   countdowns: cfg.COUNTDOWNS.filter((c) => c.date >= todayInTz()), photos, notes,
@@ -141,7 +141,6 @@ http.createServer(async (req, res) => {
     res.on('finish', keep);
     const p = url.pathname.slice(5);
     if (p === 'fonts.css') { res.setHeader('Content-Type', 'text/css; charset=utf-8'); return res.end(fontsCss(url.searchParams.get('pair'))); }
-    if (p === 'version') return json({ version: 'dev' });
     if (p === 'google' || p.startsWith('google/')) {
       const r = await googleRoute(p, new Request(`http://${req.headers.host}${req.url}`, { method: req.method, headers: req.headers, body: raw || undefined }), googleStore);
       res.statusCode = r.status; r.headers.forEach((v, k) => res.setHeader(k, v));
@@ -185,6 +184,7 @@ http.createServer(async (req, res) => {
     if (p === 'lane') { if (body.lane === 'auto') delete lanes[body.uid]; else lanes[body.uid] = body.lane; return json(state()); }
     res.statusCode = 404; return json({ error: 'not found' });
   }
+  if (url.pathname === '/version.json') return json({ version: 'dev' });
   const rel = url.pathname === '/' ? 'index.html' : url.pathname === '/lists' ? 'lists.html' : url.pathname === '/settings' ? 'settings.html' : url.pathname === '/inbox' ? 'inbox.html' : url.pathname.slice(1);
   const file = path.join(PUBLIC, rel);
   if (!file.startsWith(PUBLIC) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.statusCode = 404; return res.end('not found'); }

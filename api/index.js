@@ -1,6 +1,6 @@
-// Single API function. vercel.json rewrites /api/<path> here as ?path=<path>.
+// Everything under /api/. firebase.js hands requests over from Firebase.
 import { timingSafeEqual } from 'node:crypto';
-import { sql, cached, cacheGet, ensureSchema, getSettings, saveSettings } from '../lib/db.js';
+import { cached, cacheGet, cacheDrop, cacheExpire, getSettings, saveSettings, read, update } from '../lib/db.js';
 import { loadCalendars, laneEvents, todayInTz } from '../lib/calendar.js';
 import { loadWeather } from '../lib/weather.js';
 import { jokeOfTheDay, skipJoke } from '../lib/joke.js';
@@ -12,11 +12,10 @@ import { googleRoute, googleFeeds, addTargets, addEvent } from '../lib/google.js
 import { understand } from '../lib/voice.js';
 import { postNote, activeNotes, dismissNote } from '../lib/notes.js';
 import { upcomingBirthdays, saveBirthdays, allBirthdays, deleteBirthday } from '../lib/birthdays.js';
-import { listItems, addItem, toggleItem, deleteItem, clearChecked, useTodoist } from '../lib/lists.js';
+import { listItems, addItem, toggleItem, deleteItem, clearChecked, importItems } from '../lib/lists.js';
 import { FAMILY, COUNTDOWNS, USUALS, CHORES, TZ, HOME } from '../lib/config.js';
 
 const MIN = 60000;
-const VERSION = process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || 'dev';
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -39,7 +38,7 @@ function authorized(request) {
 
 const settle = async (p, fallback = null) => { try { return await p; } catch (err) { console.error(err.message); return fallback; } };
 
-const forgetEvents = () => sql`UPDATE frame_cache SET updated = 'epoch' WHERE key = 'calendars'`; // reload, but keep the old events if that fails
+const forgetEvents = () => cacheExpire('calendars');
 const googleStore = { get: getSettings, save: async (saved) => { await saveSettings(saved); await forgetEvents(); } };
 
 async function state() {
@@ -53,16 +52,16 @@ async function state() {
     settle(jokeOfTheDay(today, set.jokeKey, set.jokeAudience)),
     settle(listItems(), []),
     set.albumUrl ? settle(cached('photos', 6 * 60 * MIN, () => loadAlbum(set.albumUrl)), []) : [],
-    settle(sql`SELECT uid, lane FROM frame_lanes`, []),
+    settle(read('lanes', {}), {}),
     settle(activeNotes(), { digest: null, reminders: [] }),
     set.feeds.length ? settle(cached('news', 15 * MIN, (prev) => loadNews(set.feeds, prev))) : null,
   ]);
   return {
-    version: VERSION, today, tz: TZ, place: HOME.name, household: set.household,
+    today, tz: TZ, place: HOME.name, household: set.household,
     people: set.people, family: FAMILY,
-    events: laneEvents(cal.byCal || {}, Object.fromEntries(lanes.map((r) => [r.uid, r.lane])), set.people),
+    events: laneEvents(cal.byCal || {}, lanes, set.people),
     calendars: { configured: cal.configured || 0, errors: cal.errors || [], reconnect: cal.reconnect || [], addTo: addTargets(saved) },
-    weather, items, usuals: USUALS, chores: CHORES, listsLive: useTodoist(),
+    weather, items, usuals: USUALS, chores: CHORES,
     joke: joke && { setup: joke.setup, punchline: joke.punchline, emoji: joke.emoji },
     countdowns: COUNTDOWNS.filter((c) => c.date >= today),
     photos, notes,
@@ -75,13 +74,11 @@ async function state() {
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    const path = url.searchParams.get('path') || '';
-    if (path === 'version') return json({ version: VERSION });
+    const path = url.pathname.replace(/^\/api\//, '');
     if (path === 'fonts.css') return new Response(fontsCss(url.searchParams.get('pair')), { headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache' } });
     if (path === 'inbox' && request.method === 'POST') {
       if (!inboxAuthorized(request, url)) return json({ error: 'unauthorized' }, 401);
       try {
-        await ensureSchema();
         const ct = request.headers.get('content-type') || '';
         const body = ct.includes('json') ? await request.json() : Object.fromEntries(await request.formData());
         const id = await postNote(body);
@@ -90,12 +87,10 @@ export default {
       } catch (err) { return json({ error: err.message }, 400); }
     }
     // Google sends people back here without our key; the sign-in cookie proves who asked.
-    if (path === 'google/callback') { await ensureSchema(); return googleRoute(path, request, googleStore); }
+    if (path === 'google/callback') return googleRoute(path, request, googleStore);
     if (!authorized(request)) return json({ error: 'unauthorized' }, 401);
 
     try {
-      // List calls go straight to Todoist; skipping the schema check keeps them off the database.
-      if (!(path.startsWith('items') && useTodoist())) await ensureSchema();
       if (path === 'state' && request.method === 'GET') return json(await state());
       if (path === 'items' && request.method === 'GET') return json({ items: await listItems() });
 
@@ -153,11 +148,22 @@ export default {
         }
         await saveSettings(saved);
         // Drop what the change made stale, so the screen's next request picks it up.
-        if (['sites', 'addFeed', 'removeFeed'].some((k) => k in body)) await sql`DELETE FROM frame_cache WHERE key = 'news'`;
-        if (['person', 'addPerson', 'removePerson'].some((k) => k in body)) await sql`UPDATE frame_cache SET updated = 'epoch' WHERE key IN ('calendars', 'weather')`;
-        if ('album' in body) await sql`DELETE FROM frame_cache WHERE key = 'photos'`;
+        if (['sites', 'addFeed', 'removeFeed'].some((k) => k in body)) await cacheDrop('news');
+        if (['person', 'addPerson', 'removePerson'].some((k) => k in body)) await cacheExpire('calendars', 'weather');
+        if ('album' in body) await cacheDrop('photos');
         if ('jokeKey' in body) await skipJoke();
         return json(view(saved));
+      }
+      // scripts/deploy.mjs brings over what was set up in the demo. Its secrets arrive already encrypted with our key.
+      if (path === 'setup' && request.method === 'GET') return json({ empty: !Object.keys(await getSettings()).length });
+      if (path === 'setup' && request.method === 'POST') {
+        const { settings, lanes, items } = await request.json();
+        try { view(settings); addTargets(settings); } catch { return json({ error: 'bad settings' }, 400); }
+        await saveSettings(settings);
+        await update('lanes', {}, (all) => ({ ...all, ...lanes }));
+        await importItems(items || []);
+        await cacheDrop('calendars', 'weather', 'photos', 'news');
+        return json({ ok: true });
       }
       if (path === 'notes/dismiss' && request.method === 'POST') {
         const { id } = await request.json();
@@ -165,12 +171,11 @@ export default {
         return json({ notes: await activeNotes() });
       }
       if (path === 'lane' && request.method === 'POST') {
-        const { uid, lane, title } = await request.json();
+        const { uid, lane } = await request.json();
         if (!uid) return json({ error: 'missing uid' }, 400);
-        if (lane === 'auto') await sql`DELETE FROM frame_lanes WHERE uid = ${uid}`;
+        if (lane === 'auto') await update('lanes', {}, ({ [uid]: gone, ...rest }) => rest);
         else if (effective(await getSettings()).people.some((p) => p.id === lane)) {
-          await sql`INSERT INTO frame_lanes (uid, lane, title) VALUES (${uid}, ${lane}, ${String(title || '').slice(0, 200)})
-                    ON CONFLICT (uid) DO UPDATE SET lane = EXCLUDED.lane, updated = now()`;
+          await update('lanes', {}, (all) => ({ ...all, [uid]: lane }));
         } else return json({ error: 'bad lane' }, 400);
         return json(await state());
       }
@@ -182,7 +187,7 @@ export default {
         return json({ birthdays: await allBirthdays() });
       }
       if (path === 'refresh' && request.method === 'POST') {
-        await sql`DELETE FROM frame_cache WHERE key IN ('calendars', 'weather', 'photos', 'news')`;
+        await cacheDrop('calendars', 'weather', 'photos', 'news');
         return json(await state());
       }
       if (path === 'debug') {

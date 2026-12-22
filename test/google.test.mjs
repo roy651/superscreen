@@ -34,7 +34,9 @@ beforeEach((t) => {
 });
 
 async function signIn() {
-  const r = await call('google/start', { body: { from: 'wall' } });
+  const r = await call('google/start', { body: { from: 'wall', site: 'https://wall.example' } });
+  assert.match(r.headers.get('cache-control'), /private/);
+  assert.equal((await call('google/start', { body: { site: 'http://evil.example' } })).status, 400);
   const url = new URL((await r.json()).url);
   return { url, cookie: r.headers.get('set-cookie').split(';')[0], header: r.headers.get('set-cookie'), query: `?code=c&state=${url.searchParams.get('state')}` };
 }

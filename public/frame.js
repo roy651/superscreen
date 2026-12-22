@@ -691,7 +691,7 @@ document.addEventListener('click', async (ev) => {
   if (t.dataset.remDismiss) {
     S.notes.reminders = S.notes.reminders.filter((r) => String(r.id) !== t.dataset.remDismiss);
     renderToday();
-    try { S.notes = (await api('notes/dismiss', { method: 'POST', body: { id: Number(t.dataset.remDismiss) } })).notes; } catch {}
+    try { S.notes = (await api('notes/dismiss', { method: 'POST', body: { id: t.dataset.remDismiss } })).notes; } catch {}
     return;
   }
   if (t.dataset.act === 'joke') {
@@ -741,23 +741,24 @@ let lastState = 0;
 async function loadState() {
   lastState = Date.now();
   try {
-    const next = await api('state');
-    // New deploy: reload with a fresh address so nothing stale survives.
-    if (S && S.version !== next.version && next.version !== 'dev') { location.replace(`/?v=${encodeURIComponent(next.version.slice(-8))}`); return; }
-    S = next;
+    S = await api('state');
     useFonts(S.fonts);
     if (S.household) document.title = `Superscreen · ${S.household}`;
-    const tag = document.getElementById('build'); if (tag) tag.textContent = String(S.version).slice(-5);
     render();
   } catch (err) {
     console.error(err);
     if (err.status === 401) $('#setup').hidden = false;
   }
 }
+// New deploy: reload with a fresh address so nothing stale survives. version.json is a plain file, written by
+// scripts/deploy.mjs, so checking it often costs nothing.
+let running = null;
 async function checkVersion() {
   try {
-    const { version } = await api('version');
-    if (S && version !== S.version && version !== 'dev') location.replace(`/?v=${encodeURIComponent(version.slice(-8))}`);
+    const { version } = await (await fetch('/version.json', { cache: 'no-store' })).json();
+    if (running && version !== running) location.replace(`/?v=${encodeURIComponent(version)}`);
+    running = version;
+    const tag = document.getElementById('build'); if (tag) tag.textContent = version.slice(-5);
   } catch {}
 }
 async function loadItems() {
@@ -781,12 +782,11 @@ if (!token()) $('#setup').hidden = false;
 else {
   await loadState();
   window.FRAME_READY = true;
-  // Neon (the database) sleeps after 5 quiet minutes and its free plan counts awake time, so the full
-  // refresh runs every 15 minutes by day and hourly at night. List and deploy checks are cheap.
+  // Everything is refreshed every 15 minutes by day and hourly at night; lists every 30 seconds by day, so what's
+  // added on a phone shows up. That stays far inside the free quota.
   setInterval(() => { if (Date.now() - lastState > (isNight() ? 60 : 15) * MIN) loadState(); }, MIN);
-  // Todoist-backed lists are checked every 30 seconds (it doesn't wake the database). Database-backed
-  // lists ride along with the full refresh, and the screen catches up whenever someone touches it.
-  setInterval(() => { if (!isNight() && S?.listsLive) loadItems(); }, 30000);
+  setInterval(() => { if (!isNight() && S) loadItems(); }, 30000);
+  checkVersion();
   setInterval(checkVersion, 2 * MIN);
   setInterval(tick, 20000);
   (function next() { setTimeout(() => { rotateNews(); next(); }, Math.max(5, S?.news?.seconds || 15) * 1000); })();

@@ -81,7 +81,7 @@ async function familyInput(el) {
 const minutes = (m) => (m === 0 ? 'אף פעם' : m === 1 ? 'דקה' : m === 60 ? 'שעה' : `${m} ${m <= 10 ? 'דקות' : 'דקה'}`);
 const secret = (id, state, on, form) => (state === 'settings'
   ? `<div class="status"><span>✓ ${on}</span><button class="link" data-clear="${id}">ניתוק</button></div>`
-  : `${state === 'env' ? `<div class="status"><span>✓ ${on} (מוגדר ב־Vercel)</span></div>` : ''}${form}`);
+  : `${state === 'env' ? `<div class="status"><span>✓ ${on} (מוגדר ב־<bdi dir="ltr">.env</bdi>)</span></div>` : ''}${form}`);
 
 function render() {
   const groups = [...new Set(V.catalog.map((c) => c.group))];
@@ -161,7 +161,7 @@ async function googleClick(b) {
   const box = b.closest('[data-cal]')?.dataset;
   $('#main').inert = true;
   try {
-    if (b.dataset.google !== undefined) { location.href = (await api('google/start', { method: 'POST', body: { from: fromWall ? 'wall' : '' } })).url; return; }
+    if (b.dataset.google !== undefined) { location.href = (await api('google/start', { method: 'POST', body: { from: fromWall ? 'wall' : '', site: location.origin } })).url; return; }
     G = b.dataset.disconnect ? await api('google/disconnect', { method: 'POST', body: { account: b.dataset.disconnect } })
       : await api('google/calendar', { method: 'POST', body: { account: box.account, id: box.cal,
         person: b.dataset.work !== undefined ? box.person : b.dataset.person === box.person ? null : b.dataset.person,

@@ -10,7 +10,7 @@
 
 את Superscreen יצר Kevin Roose למטבח של משפחתו, ושיתף עם המאזינים של [Machine Gods](https://machinegods.fm), שם הוא מספר איך בנה אותו.
 
-זו אפליקציית ווב קטנה בלי שלב בנייה: HTML,‏ CSS ו־JavaScript פשוטים בצד הלקוח, ופונקציית שרת אחת. היא רצה בחינם ב־[Vercel](https://vercel.com) עם מסד נתונים חינמי של [Neon](https://neon.tech). היא נבנתה כדי שישכפלו וישנו אותה. הדרך הטובה ביותר להתאים אותה אליכם היא לפתוח אותה בכלי תכנות מבוסס AI כמו [Claude Code](https://claude.com/claude-code) ולתאר מה אתם רוצים.
+זו אפליקציית ווב קטנה בלי שלב בנייה: HTML,‏ CSS ו־JavaScript פשוטים בצד הלקוח, ופונקציית שרת אחת. היא רצה ב־[Firebase](https://firebase.google.com) של Google, עם מסד הנתונים Firestore. היא נבנתה כדי שישכפלו וישנו אותה. הדרך הטובה ביותר להתאים אותה אליכם היא לפתוח אותה בכלי תכנות מבוסס AI כמו [Claude Code](https://claude.com/claude-code) ולתאר מה אתם רוצים.
 
 ## מה יש בה
 
@@ -59,17 +59,18 @@ npm run demo
 
 צליל ההתראה פועל רק אחרי שנגעו במסך פעם אחת מאז שהדף נטען, כי כך דפדפנים עובדים.
 
-### 2. להעלות ל־Vercel עם מסד נתונים של Neon
+### 2. להעלות ל־Firebase
 
-1. העלו את העותק שלכם ל־GitHub, ואז [ייבאו אותו ל־Vercel](https://vercel.com/new). אין שלב בנייה, אז השאירו את ה־framework על ״Other״.
-2. בפרויקט ב־Vercel פתחו **Storage → Create Database → Neon** (התוכנית החינמית). זה מגדיר עבורכם את `DATABASE_URL`. הטבלאות נוצרות לבד בשימוש הראשון.
-3. המציאו מפתח גישה אקראי וארוך (למשל, הריצו `openssl rand -hex 24`) והוסיפו אותו כמשתנה הסביבה `FRAME_TOKEN`.
-4. הוסיפו מתוך [`.env.example`](.env.example) את שאר ההגדרות שתרצו. כתובות היומנים נכנסות למשתנים ששמותיהם מופיעים ב־`lib/config.js`.
-5. פרסמו מחדש (Redeploy), ואז פתחו את `https://your-project.vercel.app/?k=YOUR_FRAME_TOKEN`. המפתח נשמר במכשיר, והחלק `?k=` נעלם משורת הכתובת.
+Firebase הוא שירות אחסון של Google. צריך תוכנית **Blaze**, שדורשת אמצעי תשלום, אבל השימוש של מסך משפחתי אמור להישאר בתוך המכסה החינמית.
 
-דף הרשימות לטלפון נמצא ב־`/lists?k=YOUR_FRAME_TOKEN`. פתחו אותו פעם אחת בכל טלפון והוסיפו אותו למסך הבית.
+1. ב־[Firebase console](https://console.firebase.google.com) צרו פרויקט. אם כבר יצרתם פרויקט ב־Google Cloud בשביל היומן, הוסיפו את Firebase אליו.
+2. שדרגו את הפרויקט ל־**Blaze**, והגדירו התראת תקציב נמוכה.
+3. הריצו `npm install` ואז `npm run deploy`. בפעם הראשונה הפקודה תפתח התחברות ל־Google, תשאל מה מזהה הפרויקט, תיצור מפתח גישה ותציע להעתיק את מה שהגדרתם ב־`npm run demo`. אם היא שואלת כמה ימים לשמור גרסאות ישנות, 1 מספיק.
+4. פתחו במסך ובטלפונים את הקישורים שמופיעים בסוף. המפתח נשמר במכשיר, והחלק `?k=` נעלם משורת הכתובת. בטלפון הוסיפו את הדף למסך הבית.
 
-> **מפתח הגישה מגן על המידע של המשפחה.** כל מי שיש לו את הקישור המלא יכול לראות את היומן והרשימות, אז שתפו אותו רק עם בני הבית. כדי לבטל גישה, החליפו את `FRAME_TOKEN` ופרסמו מחדש.
+ההגדרות הסודיות נמצאות בקובץ `.env` (הרשימה המלאה ב־[`.env.example`](.env.example)). הוא לא עולה ל־GitHub, ו־`npm run deploy` שולח אותו לפרויקט שלכם. אחרי כל שינוי בקוד או בקובץ, הריצו שוב `npm run deploy`.
+
+> **מפתח הגישה מגן על המידע של המשפחה.** כל מי שיש לו את הקישור המלא יכול לראות את היומן והרשימות, אז שתפו אותו רק עם בני הבית. כדי לבטל גישה, מחקו את `FRAME_TOKEN` מ־`.env` והריצו `npm run deploy`; ייווצר מפתח חדש, ותצטרכו להתחבר שוב ל־Google ולהזין מחדש את מפתח Claude ואת האלבום.
 
 ### 3. לחבר את הדברים שלכם
 
@@ -78,7 +79,7 @@ npm run demo
 | **Google Calendar** | התחברו בדף ההגדרות ובחרו יומנים לפי שם; ההכנה החד־פעמית מופיעה למטה, תחת [להתחבר ל־Google](#להתחבר-ל־google). אפשר גם בלי התחברות: הגדרות היומן ← **שילוב היומן** ← **הכתובת הסודית בפורמט iCal**, והדביקו אותה במשתנה הסביבה המתאים (למשל `CAL_ALEX_PERSONAL`). כך מחברים גם iCloud ו־Outlook, אבל בלי הוספת אירועים מהמסך. |
 | **תמונות** | צרו אלבום משותף ב־Google Photos, צרו קישור, ושימו אותו ב־`ALBUM_URL`. אפשר להוסיף תמונות מהטלפון של כל אחד. (זה קורא את דף השיתוף הציבורי; זו דרך לא רשמית שעלולה להישבר אם Google תשנה משהו. במקרה כזה נשמרת הרשימה התקינה האחרונה.) |
 | **Todoist** (לא חובה) | הגדירו `TODOIST_TOKEN` (ב־Settings → Integrations → Developer), וגם `TODOIST_SHOPPING_PROJECT` ו־`TODOIST_TODO_PROJECT` (מזהה הפרויקט מופיע בכתובת שלו). בלי אלה, הרשימות נשמרות במסד הנתונים שלכם. |
-| **בדיחות חדשות** (לא חובה) | `ANTHROPIC_API_KEY` מתוך [Claude Console](https://platform.claude.com/keys/api-keys). מוסיפים אותו ב־Vercel כמשתנה סביבה, אף פעם לא בתוך `lib/config.js`, כי הקובץ גלוי ב־GitHub. עולה שבריר סנט ליום. |
+| **בדיחות חדשות** (לא חובה) | `ANTHROPIC_API_KEY` מתוך [Claude Console](https://platform.claude.com/keys/api-keys). מדביקים אותו בדף ההגדרות או ב־`.env`, אף פעם לא בתוך `lib/config.js`, כי הקובץ גלוי ב־GitHub. עולה שבריר סנט ליום. |
 | **תיבת הודעות ל־AI** (לא חובה) | `INBOX_TOKEN`: מפתח אקראי שני שיכול רק לפרסם הודעות. ראו [docs/ai-inbox.md](docs/ai-inbox.md). |
 | **ימי הולדת** | טענו אותם פעם אחת עם `curl` (למטה), או בקשו מעוזר ה־AI שלכם. |
 
@@ -89,8 +90,8 @@ npm run demo
 1. צרו פרויקט חדש, והפעילו בו את **Google Calendar API** (תחת APIs & Services ← Library).
 2. פתחו את **Google Auth Platform**, מלאו שם ואימייל, ובחרו קהל יעד **External**.
 3. תחת **Audience** לחצו **Publish app**, כדי שהמצב יהיה **In production**. במצב Testing החיבור פג כל 7 ימים.
-4. תחת **Clients** צרו לקוח מסוג **Web application**. ב־**Authorized redirect URIs** הוסיפו `https://your-project.vercel.app/api/google/callback`, וכדי לנסות על המחשב גם `http://localhost:4180/api/google/callback`.
-5. הוסיפו ב־Vercel את `GOOGLE_CLIENT_ID` ואת `GOOGLE_CLIENT_SECRET`, ופרסמו מחדש. לניסיון על המחשב שימו אותם בקובץ `.env` בתיקיית הפרויקט (הוא לא עולה ל־GitHub).
+4. תחת **Clients** צרו לקוח מסוג **Web application**. ב־**Authorized redirect URIs** הוסיפו `https://your-project.web.app/api/google/callback`, וכדי לנסות על המחשב גם `http://localhost:4180/api/google/callback`.
+5. שימו את `GOOGLE_CLIENT_ID` ואת `GOOGLE_CLIENT_SECRET` בקובץ `.env` בתיקיית הפרויקט (הוא לא עולה ל־GitHub), והריצו `npm run deploy`.
 
 אחר כך, בדף ההגדרות: **התחברות עם Google**, ובחירה של מי כל יומן. כל אחד מבני הבית יכול לחבר חשבון משלו. Google תזהיר שהאפליקציה לא מאומתת; זה צפוי באפליקציה פרטית שלכם, וממשיכים דרך **Advanced**. המסך מבקש רק לקרוא את שמות היומנים, ולקרוא ולכתוב אירועים.
 
@@ -101,7 +102,7 @@ npm run demo
 </div>
 
 ```sh
-curl -X POST https://your-project.vercel.app/api/birthdays \
+curl -X POST https://your-project.web.app/api/birthdays \
   -H "Authorization: Bearer $FRAME_TOKEN" -H "Content-Type: application/json" \
   -d '{"birthdays":[{"name":"סבא","month":7,"day":12,"year":1950},{"name":"דודה רותי","month":2,"day":29}]}'
 ```
@@ -122,12 +123,13 @@ curl -X POST https://your-project.vercel.app/api/birthdays \
 </div>
 
 ```
-api/index.js        the one serverless function: /api/state, lists, lanes, inbox, birthdays…
+api/firebase.js     what Firebase runs; hands requests to index.js
+api/index.js        everything the screen asks for: /api/state, lists, lanes, inbox, birthdays…
 lib/config.js       your household (edit this)
 lib/google.js       Google sign-in, choosing calendars, adding events
 lib/calendar.js     reads iCal feeds, sorts events into people's columns
 lib/weather.js      Open-Meteo forecast (free, no key) + the plain-Hebrew tip
-lib/lists.js        shopping/to-do, in Postgres or Todoist
+lib/lists.js        shopping/to-do, in the database or Todoist
 lib/photos.js       Google Photos shared album → image list
 lib/voice.js        the voice button: Claude turns speech into list changes, events and answers
 lib/news.js         rotating headlines from RSS feeds
@@ -137,14 +139,15 @@ lib/fonts.js        the font pairs
 lib/notes.js        AI inbox: digests and reminders
 lib/birthdays.js    birthdays → pills and reminder cards
 lib/joke.js         joke of the day (built-in Hebrew list, or Claude)
-lib/db.js           Neon Postgres + a small cache table
+lib/db.js           Firestore + a small cache
 public/             the screen (index.html, frame.js, frame.css) and other pages (settings, lists, inbox)
 scripts/demo.mjs    the offline demo server
+scripts/deploy.mjs  puts the screen online (npm run deploy)
 ```
 
 <div dir="rtl">
 
-המסך מבקש מהשרת את הכול בקריאה אחת (`/api/state`) כל 15 דקות ביום ופעם בשעה בלילה, ומשלים פערים בכל פעם שנוגעים בו. עם Todoist, הרשימות נבדקות גם כל 30 שניות (זה לא נוגע במסד הנתונים). כך מסד הנתונים החינמי של Neon ישן רוב הזמן. היומנים נשמרים במטמון ל־10 דקות ומזג האוויר ל־15.
+המסך מבקש מהשרת את הכול בקריאה אחת (`/api/state`) כל 15 דקות ביום ופעם בשעה בלילה, ומשלים פערים בכל פעם שנוגעים בו. הרשימות נבדקות גם כל 30 שניות במשך היום. היומנים נשמרים במטמון ל־10 דקות ומזג האוויר ל־15.
 
 ## להפוך את זה לשלכם
 
