@@ -1,16 +1,17 @@
 // Single API function. vercel.json rewrites /api/<path> here as ?path=<path>.
 import { timingSafeEqual } from 'node:crypto';
-import { sql, cached, cacheGet, ensureSchema } from '../lib/db.js';
+import { sql, cached, cacheGet, ensureSchema, getSettings, saveSettings } from '../lib/db.js';
 import { loadCalendars, laneEvents, todayInTz } from '../lib/calendar.js';
 import { loadWeather } from '../lib/weather.js';
-import { jokeOfTheDay } from '../lib/joke.js';
+import { jokeOfTheDay, skipJoke } from '../lib/joke.js';
 import { loadAlbum } from '../lib/photos.js';
 import { loadNews } from '../lib/news.js';
 import { fontsCss } from '../lib/fonts.js';
+import { effective, view, change, SettingsError } from '../lib/settings.js';
 import { postNote, activeNotes, dismissNote } from '../lib/notes.js';
 import { upcomingBirthdays, saveBirthdays, allBirthdays, deleteBirthday } from '../lib/birthdays.js';
 import { listItems, addItem, toggleItem, deleteItem, clearChecked, useTodoist } from '../lib/lists.js';
-import { PEOPLE, FAMILY, COUNTDOWNS, USUALS, CHORES, TZ, HOME, HOUSEHOLD, NEWS } from '../lib/config.js';
+import { PEOPLE, FAMILY, COUNTDOWNS, USUALS, CHORES, TZ, HOME, HOUSEHOLD } from '../lib/config.js';
 
 const MIN = 60000;
 const VERSION = process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || 'dev';
@@ -38,16 +39,17 @@ const settle = async (p, fallback = null) => { try { return await p; } catch (er
 
 async function state() {
   const today = todayInTz();
+  const set = effective(await settle(getSettings(), {}));
   const birthdays = await settle(upcomingBirthdays(today), []);
   const [cal, weather, joke, items, photos, lanes, notes, news] = await Promise.all([
     settle(cached('calendars', 10 * MIN, loadCalendars), { byCal: {}, errors: ['calendar unavailable'] }),
     settle(cached('weather', 15 * MIN, loadWeather)),
-    settle(jokeOfTheDay(today)),
+    settle(jokeOfTheDay(today, set.jokeKey)),
     settle(listItems(), []),
-    process.env.ALBUM_URL ? settle(cached('photos', 6 * 60 * MIN, () => loadAlbum(process.env.ALBUM_URL)), []) : [],
+    set.albumUrl ? settle(cached('photos', 6 * 60 * MIN, () => loadAlbum(set.albumUrl)), []) : [],
     settle(sql`SELECT uid, lane FROM frame_lanes`, []),
     settle(activeNotes(), { digest: null, reminders: [] }),
-    NEWS.sites.length ? settle(cached('news', 15 * MIN, loadNews)) : null,
+    set.feeds.length ? settle(cached('news', 15 * MIN, (prev) => loadNews(set.feeds, prev))) : null,
   ]);
   return {
     version: VERSION, today, tz: TZ, place: HOME.name, household: HOUSEHOLD,
@@ -58,7 +60,8 @@ async function state() {
     joke: joke && { setup: joke.setup, punchline: joke.punchline, emoji: joke.emoji },
     countdowns: COUNTDOWNS.filter((c) => c.date >= today),
     photos, notes,
-    news: { items: news?.items || [], seconds: NEWS.seconds },
+    news: { items: news?.items || [], seconds: set.newsSeconds },
+    fonts: set.fonts, alerts: set.alerts, screensaverMinutes: set.screensaverMinutes,
     birthdays: birthdays.map(({ name, date, in: n, turns }) => ({ name, date, in: n, turns })),
   };
 }
@@ -68,7 +71,7 @@ export default {
     const url = new URL(request.url);
     const path = url.searchParams.get('path') || '';
     if (path === 'version') return json({ version: VERSION });
-    if (path === 'fonts.css') return new Response(fontsCss(), { headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache' } });
+    if (path === 'fonts.css') return new Response(fontsCss(url.searchParams.get('pair')), { headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache' } });
     if (path === 'inbox' && request.method === 'POST') {
       if (!inboxAuthorized(request, url)) return json({ error: 'unauthorized' }, 401);
       try {
@@ -110,6 +113,21 @@ export default {
         const { id } = await request.json();
         await deleteItem(String(id));
         return json({ items: await listItems() });
+      }
+      if (path === 'settings' && request.method === 'GET') return json(view(await getSettings()));
+      if (path === 'settings' && request.method === 'POST') {
+        const body = await request.json();
+        let saved;
+        try { saved = await change(await getSettings(), body); } catch (err) {
+          if (err instanceof SettingsError) return json({ error: err.message }, 400);
+          throw err;
+        }
+        await saveSettings(saved);
+        // Drop what the change made stale, so the screen's next request picks it up.
+        if (['sites', 'addFeed', 'removeFeed'].some((k) => k in body)) await sql`DELETE FROM frame_cache WHERE key = 'news'`;
+        if ('album' in body) await sql`DELETE FROM frame_cache WHERE key = 'photos'`;
+        if ('jokeKey' in body) await skipJoke();
+        return json(view(saved));
       }
       if (path === 'notes/dismiss' && request.method === 'POST') {
         const { id } = await request.json();

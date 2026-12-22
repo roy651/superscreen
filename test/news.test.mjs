@@ -19,12 +19,13 @@ test('every chosen news site has a feed address', () => {
   for (const id of NEWS.sites) assert.match(NEWS_SITES[id]?.url || '', /^https:/, id);
 });
 
-test('a news site that fails keeps its previous headlines', { skip: !NEWS.sites.length }, async (t) => {
-  const old = { bySite: Object.fromEntries(NEWS.sites.map((id) => [id, [{ title: `ישן ${id}`, site: id, at: null }]])) };
-  t.mock.method(globalThis, 'fetch', async () => { throw new Error('offline'); });
+test('a feed that fails keeps its previous headlines', async (t) => {
+  const feeds = [{ url: 'https://a.example/rss', name: 'א' }, { url: 'https://b.example/rss', name: 'ב' }];
+  const old = { byUrl: { [feeds[0].url]: [{ title: 'ישן', site: 'א', at: null }], 'https://removed.example': [{ title: 'הוסר', site: 'x', at: null }] } };
+  t.mock.method(globalThis, 'fetch', async (u) => { if (u === feeds[0].url) throw new Error('offline'); return new Response(feed); });
   t.mock.method(console, 'error', () => {});
-  assert.equal((await loadNews(old)).items.length, NEWS.sites.length);
-  await assert.rejects(loadNews());
+  assert.deepEqual((await loadNews(feeds, old)).items.map((h) => h.title), ['ישן', 'שני "כפול" א', 'ראשון "בציטוט"']);
+  await assert.rejects(loadNews([feeds[0]]));
 });
 
 test('fonts: each pair loads both of its fonts, and a typo falls back', () => {

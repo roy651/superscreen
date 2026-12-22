@@ -1,9 +1,8 @@
 // The wall display. Plain ES modules, no build step.
-import { api, token, ICONS, esc, dir, inline, ltr } from './shared.js';
+import { api, token, ICONS, esc, dir, inline, ltr, useFonts } from './shared.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const MIN = 60000;
-const IDLE_TO_PHOTOS = 3 * MIN;   // Today → photo slideshow after this long untouched
 const IDLE_TO_TODAY = 1 * MIN;    // any other view → Today
 const NIGHT = { from: 21.5, to: 6 }; // 9:30 PM – 6 AM
 
@@ -386,6 +385,57 @@ function renderNight() {
     <div class="serif">${first ? `ראשון מחר: ${inline(first.title)} בשעה ${clk(new Date(first.start))}` : `לילה טוב, ${inline(S.household || 'כולם')}.`}</div>`;
 }
 
+// ── alerts before events ─────────────────────────────────
+// Each alert fires once: what has fired is kept in localStorage, so a reload doesn't repeat it.
+const ALERT_GRACE = 3; // minutes; after that an alert was missed, and showing it late would only confuse
+const alerting = [];
+let audio = null;
+const loadFired = () => { try { return JSON.parse(localStorage.getItem('frame-alerts')) || {}; } catch { return {}; } };
+function checkAlerts() {
+  if (!S?.alerts?.minutes?.length) return;
+  const now = Date.now(), fired = loadFired();
+  let changed = false, isNew = false;
+  for (const e of S.events) {
+    if (e.allDay || (e.kind === 'work' && !S.alerts.work)) continue;
+    const left = (new Date(e.start) - now) / MIN;
+    if (left <= 0) continue;
+    for (const m of S.alerts.minutes) {
+      const key = `${e.uid}|${e.start}|${m}`;
+      if (left > m || left <= m - ALERT_GRACE || fired[key]) continue;
+      fired[key] = now; changed = true;
+      if (!alerting.some((x) => x.uid === e.uid && x.start === e.start)) { alerting.push(e); isNew = true; }
+    }
+  }
+  if (changed) {
+    for (const k of Object.keys(fired)) if (now - fired[k] > 2 * 86400000) delete fired[k];
+    try { localStorage.setItem('frame-alerts', JSON.stringify(fired)); } catch {}
+  }
+  while (alerting.length && new Date(alerting[0].start) <= now) alerting.shift();
+  renderAlert();
+  if (isNew && S.alerts.sound && !isNight()) chime();
+}
+function renderAlert() {
+  const el = $('#alert'), e = alerting[0];
+  el.classList.toggle('is-on', !!e);
+  if (!e) { el.innerHTML = ''; return; }
+  const p = person(e.lane), mins = Math.max(1, Math.round((new Date(e.start) - Date.now()) / MIN));
+  const when = mins === 1 ? 'בעוד דקה' : mins === 60 ? 'בעוד שעה' : `בעוד ${mins} דקות`;
+  el.innerHTML = `<div class="alert-card" style="${colorVars(p)}"><div class="alert-when">${when}</div>
+    <div class="alert-title" dir="${dir(e.title)}">${esc(e.title)}</div>
+    <div class="alert-sub">${esc(p.name)} · ${timeRange(e)}${e.loc ? ` · ${inline(e.loc)}` : ''}</div>
+    <button class="alert-ok" data-alert-ok>הבנתי</button></div>`;
+}
+// Browsers only allow sound after someone has touched the page once.
+function chime() {
+  if (!audio || audio.state !== 'running') return;
+  [660, 880].forEach((hz, i) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.28;
+    o.frequency.value = hz; o.connect(g); g.connect(audio.destination);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+    o.start(t); o.stop(t + 1);
+  });
+}
+
 // ── navigation + render ─────────────────────────────────
 function go(v) {
   view = v;
@@ -476,6 +526,7 @@ function openEvent(id) {
 // ── events ───────────────────────────────────────────────
 document.addEventListener('pointerdown', () => {
   lastTouch = Date.now();
+  try { audio ||= new AudioContext(); if (audio.state === 'suspended') audio.resume(); } catch {}
   if (S && Date.now() - lastState > 3 * MIN) loadState(); // someone walked up: catch up on anything missed
   if ($('#night').classList.contains('is-on')) { nightPeek = Date.now() + 2 * MIN; renderNight(); }
 }, true);
@@ -483,6 +534,7 @@ document.addEventListener('pointerdown', () => {
 document.addEventListener('click', async (ev) => {
   const t = ev.target.closest('button');
   if (!t) return;
+  if (t.dataset.alertOk !== undefined) { alerting.shift(); return renderAlert(); }
   if (t.dataset.go) return go(t.dataset.go);
   if (t.dataset.remNext !== undefined) { remIdx++; return renderToday(); }
   if (t.dataset.remDismiss) {
@@ -534,6 +586,7 @@ async function loadState() {
     // New deploy: reload with a fresh address so nothing stale survives.
     if (S && S.version !== next.version && next.version !== 'dev') { location.replace(`/?v=${encodeURIComponent(next.version.slice(-8))}`); return; }
     S = next;
+    useFonts(S.fonts);
     if (S.household) document.title = `Superscreen · ${S.household}`;
     const tag = document.getElementById('build'); if (tag) tag.textContent = String(S.version).slice(-5);
     render();
@@ -557,8 +610,9 @@ async function loadItems() {
 }
 
 function tick() {
+  checkAlerts();
   const idle = Date.now() - lastTouch;
-  if (view === 'today' && idle > IDLE_TO_PHOTOS && (S?.photos || []).length && !isNight()) go('photos');
+  if (view === 'today' && S?.screensaverMinutes && idle > S.screensaverMinutes * MIN && (S?.photos || []).length && !isNight()) go('photos');
   else if (view === 'week' && idle > IDLE_TO_TODAY) go('today');
   else if ($('#sheet').classList.contains('is-on') && idle > IDLE_TO_TODAY) closeSheet();
   else render();
@@ -576,5 +630,5 @@ else {
   setInterval(() => { if (!isNight() && S?.listsLive) loadItems(); }, 30000);
   setInterval(checkVersion, 2 * MIN);
   setInterval(tick, 20000);
-  setInterval(rotateNews, Math.max(5, S?.news?.seconds || 15) * 1000);
+  (function next() { setTimeout(() => { rotateNews(); next(); }, Math.max(5, S?.news?.seconds || 15) * 1000); })();
 }

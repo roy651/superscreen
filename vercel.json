@@ -4,6 +4,7 @@
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api?path=:path*" },
     { "source": "/lists", "destination": "/lists.html" },
+    { "source": "/settings", "destination": "/settings.html" },
     { "source": "/inbox", "destination": "/inbox.html" }
   ],
   "functions": { "api/index.js": { "maxDuration": 30 } },

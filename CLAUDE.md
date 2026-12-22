@@ -8,7 +8,8 @@ A family wall display: a 1920×1080 touchscreen web page plus one Vercel serverl
   - `\b` doesn't work next to Hebrew letters. Use the `he()` helper in `lib/config.js` for Hebrew kid rules.
 - **No build step.** `public/` is served as-is (plain ES modules). `api/index.js` is the only function; `vercel.json` rewrites `/api/<path>` to it as `?path=<path>`.
 - **Household settings live in `lib/config.js`.** Never hard-code names, places or colours elsewhere; read them from config (the screen gets `people`, `family`, `household` etc. from `/api/state`).
-- **Secrets live in env vars** (see `.env.example`). Never commit them or put them in config.
+- **The settings page** (`/settings`, `lib/settings.js`) stores what the family changes in `frame_settings`, layered over the defaults in config. It works on the wall screen and on phones; don't build separate settings for each. To add a setting: `effective()`, `view()`, `change()`, then `public/settings.js`. `view()` must never return a secret, only whether it's set.
+- **Secrets live in env vars**, or encrypted in `frame_settings` through `seal()` (see `.env.example`). Never commit them or put them in config.
 - **Preview changes with `npm run demo`** (http://localhost:4180/?k=demo; `&at=09:00` fakes the time). If you add a field to `/api/state`, add sample data to `scripts/demo.mjs` too. Run `npm test` after touching calendar or lane logic.
 - **Database:** Neon Postgres, tables prefixed `frame_`, created on first request by `ensureSchema()` in `lib/db.js`. Add new tables to `SCHEMA` there. Use `cached(key, maxAgeMs, loader)` for anything fetched from the internet.
 - **Keep the database asleep.** Neon's free plan bills awake time and sleeps after 5 idle minutes. Don't add polls that touch the database more often than every 5 minutes.

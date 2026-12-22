@@ -50,6 +50,12 @@ npm run demo
 
 ערכו את [`lib/config.js`](lib/config.js): שם משק הבית, אזור הזמן, המיקום, האנשים והצבעים שלהם, איזה יומן שייך למי, השם והפעילויות של הילדים, והקניות הקבועות. ברירת המחדל היא תל אביב, שעון ישראל ומעלות צלזיוס. באותו קובץ בוחרים גם את זוג הגופנים (`FONTS`) ואת אתרי החדשות (`NEWS`). זה הקובץ היחיד שאמורים לגעת בו. הריצו שוב `npm run demo` כדי לבדוק את השינויים, ו־`npm test` כדי לבדוק את כללי היומן.
 
+#### דף ההגדרות
+
+חלק מההגדרות אפשר לשנות בלי לגעת בקוד: הקישו על **הגדרות** בתפריט של המסך, או פתחו את `/settings` בטלפון. יש שם נושאי חדשות של "הארץ", פידים נוספים של RSS, התראות לפני אירועים, אלבום התמונות ושומר המסך, גופנים ומפתח ה־API של Claude לבדיחות. מה שנבחר שם גובר על `lib/config.js`. המפתח וקישור האלבום נשמרים מוצפנים במסד הנתונים; אם תחליפו את `FRAME_TOKEN`, תצטרכו להזין אותם מחדש.
+
+צליל ההתראה פועל רק אחרי שנגעו במסך פעם אחת מאז שהדף נטען, כי כך דפדפנים עובדים.
+
 ### 2. להעלות ל־Vercel עם מסד נתונים של Neon
 
 1. העלו את העותק שלכם ל־GitHub, ואז [ייבאו אותו ל־Vercel](https://vercel.com/new). אין שלב בנייה, אז השאירו את ה־framework על ״Other״.
@@ -106,12 +112,13 @@ lib/weather.js      Open-Meteo forecast (free, no key) + the plain-Hebrew tip
 lib/lists.js        shopping/to-do, in Postgres or Todoist
 lib/photos.js       Google Photos shared album → image list
 lib/news.js         rotating headlines from RSS feeds
+lib/settings.js     the settings page: defaults, saved choices, encrypted keys
 lib/fonts.js        the font pairs
 lib/notes.js        AI inbox: digests and reminders
 lib/birthdays.js    birthdays → pills and reminder cards
 lib/joke.js         joke of the day (built-in Hebrew list, or Claude)
 lib/db.js           Neon Postgres + a small cache table
-public/             the screen (index.html, frame.js, frame.css) and phone pages (lists, inbox)
+public/             the screen (index.html, frame.js, frame.css) and other pages (settings, lists, inbox)
 scripts/demo.mjs    the offline demo server
 ```
 

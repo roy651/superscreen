@@ -6,11 +6,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { laneEvents, todayInTz } from '../lib/calendar.js';
+import { loadAlbum } from '../lib/photos.js';
 import { loadWeather } from '../lib/weather.js';
 import { loadNews } from '../lib/news.js';
 import { fontsCss } from '../lib/fonts.js';
+import { effective, view, change, SettingsError } from '../lib/settings.js';
 import * as cfg from '../lib/config.js';
 
+process.env.FRAME_TOKEN ||= 'demo'; // encrypts what you enter on the settings page; kept in memory only
+let saved = {};
 const PORT = Number(process.env.PORT) || 4180;
 const PUBLIC = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public');
 
@@ -47,7 +51,7 @@ if (process.argv.includes('--digest')) {
     body: `${cfg.PEOPLE[0].name} – סטנדאפ בבוקר, סקירת תכנון אחרי הצהריים ורופא שיניים ב־16:00.\n${cfg.PEOPLE[1].name} – איסוף מהגן ב־15:00 ושחייה ב־17:00.\nארוחת ערב עם השכנים ב־18:30.\n- **לארוז תיק שחייה**\n- לקנות נרות יום הולדת` };
 }
 // Picsum serves free sample photos.
-const photos = Array.from({ length: 12 }, (_, i) => {
+let photos = Array.from({ length: 12 }, (_, i) => {
   const portrait = i % 4 === 3;
   return { url: `https://picsum.photos/seed/superscreen${i}/${portrait ? '1080/1440' : '1920/1080'}#`, w: portrait ? 1080 : 1920, h: portrait ? 1440 : 1080, taken: Date.now() - i * 40 * 86400000 };
 });
@@ -66,13 +70,18 @@ if (process.argv.includes('--live-weather')) {
 // Made-up headlines by default; --live-news reads the real sites chosen in lib/config.js.
 let news = ['נפתחה ספרייה חדשה בשכונה, עם פינת קריאה לילדים', 'הגשם חוזר: בסוף השבוע צפויים ממטרים ברוב אזורי הארץ', 'מחקר: משפחות שאוכלות יחד צוחקות יותר']
   .map((title, i) => ({ title, site: 'לדוגמה', at: new Date(Date.now() - (i + 1) * 25 * 60000).toISOString() }));
-if (process.argv.includes('--live-news')) {
-  console.log(`Loading live news from ${cfg.NEWS.sites.join(', ')} (up to 10 seconds)…`);
-  try { news = (await loadNews()).items; console.log(`(live news: ${news.length} headlines)`); } catch (err) { console.log(`(live news failed: ${err.message}; using sample headlines)`); }
+const sampleNews = news;
+async function refreshNews() {
+  const { feeds } = effective(saved);
+  if (!feeds.length) return;
+  console.log(`Loading live news from ${feeds.length} feed(s) (up to 10 seconds)…`);
+  try { news = (await loadNews(feeds)).items; console.log(`(live news: ${news.length} headlines)`); } catch (err) { news = sampleNews; console.log(`(live news failed: ${err.message}; using sample headlines)`); }
 }
+const liveNews = process.argv.includes('--live-news');
+if (liveNews) await refreshNews();
 
 const state = () => ({
-  news: { items: cfg.NEWS.sites.length ? news : [], seconds: cfg.NEWS.seconds },
+  ...(({ feeds, newsSeconds, fonts, alerts, screensaverMinutes }) => ({ news: { items: feeds.length ? news : [], seconds: newsSeconds }, fonts, alerts, screensaverMinutes }))(effective(saved)),
   version: 'dev', today: todayInTz(), tz: cfg.TZ, place: cfg.HOME.name, household: cfg.HOUSEHOLD,
   people: cfg.PEOPLE, family: cfg.FAMILY, events: laneEvents(byCal, lanes),
   calendars: { configured: 1, errors: [] }, weather, items, usuals: cfg.USUALS, chores: cfg.CHORES,
@@ -92,8 +101,18 @@ http.createServer(async (req, res) => {
 
   if (url.pathname.startsWith('/api/')) {
     const p = url.pathname.slice(5);
-    if (p === 'fonts.css') { res.setHeader('Content-Type', 'text/css; charset=utf-8'); return res.end(fontsCss(process.env.FONTS || cfg.FONTS)); }
+    if (p === 'fonts.css') { res.setHeader('Content-Type', 'text/css; charset=utf-8'); return res.end(fontsCss(url.searchParams.get('pair'))); }
     if (p === 'version') return json({ version: 'dev' });
+    if (p === 'settings' && req.method === 'GET') return json(view(saved));
+    if (p === 'settings') {
+      try { saved = await change(saved, body); } catch (err) {
+        if (!(err instanceof SettingsError)) throw err;
+        res.statusCode = 400; return json({ error: err.message });
+      }
+      if (['sites', 'addFeed', 'removeFeed'].some((k) => k in body) && (liveNews || 'addFeed' in body)) await refreshNews();
+      if (body.album) photos = await loadAlbum(effective(saved).albumUrl);
+      return json(view(saved));
+    }
     if (p === 'state' || p === 'refresh') return json(state());
     if (p === 'items' && req.method === 'GET') return json({ items });
     if (p === 'items') { if (!items.some((i) => !i.done && i.list === body.list && i.text.toLowerCase() === body.text.trim().toLowerCase())) items.push({ id: randomUUID(), list: body.list, text: body.text.trim(), done: false, created_at: new Date().toISOString() }); return json({ items }); }
@@ -104,7 +123,7 @@ http.createServer(async (req, res) => {
     if (p === 'lane') { if (body.lane === 'auto') delete lanes[body.uid]; else lanes[body.uid] = body.lane; return json(state()); }
     res.statusCode = 404; return json({ error: 'not found' });
   }
-  const rel = url.pathname === '/' ? 'index.html' : url.pathname === '/lists' ? 'lists.html' : url.pathname === '/inbox' ? 'inbox.html' : url.pathname.slice(1);
+  const rel = url.pathname === '/' ? 'index.html' : url.pathname === '/lists' ? 'lists.html' : url.pathname === '/settings' ? 'settings.html' : url.pathname === '/inbox' ? 'inbox.html' : url.pathname.slice(1);
   const file = path.join(PUBLIC, rel);
   if (!file.startsWith(PUBLIC) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.statusCode = 404; return res.end('not found'); }
   res.setHeader('Content-Type', TYPES[file.split('.').pop()] || 'application/octet-stream');
@@ -119,4 +138,5 @@ http.createServer(async (req, res) => {
 Superscreen is running. Open these in your browser:
   Wall screen:  http://localhost:${PORT}/?k=demo
   Phone lists:  http://localhost:${PORT}/lists?k=demo
+  Settings:     http://localhost:${PORT}/settings?k=demo
 Keep this window open. Press Ctrl+C to stop.`));

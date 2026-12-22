@@ -4,6 +4,8 @@ body { font-family: var(--sans); background: var(--paper); color: var(--ink); pa
 button { font: inherit; color: inherit; background: none; border: 0; }
 header { background: var(--ink); color: var(--paper); margin: 0 -16px; padding: calc(18px + env(safe-area-inset-top)) 16px 0; }
 h1 { font-family: var(--display); font-weight: 400; font-size: 40px; }
+.top { display: flex; justify-content: space-between; align-items: center; }
+.top a { color: inherit; font-weight: 700; text-decoration: none; padding: 10px 0; }
 nav { display: flex; gap: 4px; margin-top: 8px; }
 nav button { flex: 1; padding: 14px 0; font-weight: 800; font-size: 14px; opacity: .55; border-bottom: 4px solid transparent; }
 nav button.on { opacity: 1; border-color: #FFB000; }

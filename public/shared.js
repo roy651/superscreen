@@ -22,9 +22,16 @@ export async function api(path, { method = 'GET', body } = {}) {
   if (!res.ok) {
     const err = new Error(`HTTP ${res.status}`);
     err.status = res.status;
+    err.detail = (await res.json().catch(() => null))?.error; // settings errors are written for people
     throw err;
   }
   return res.json();
+}
+
+// Pages remember the font pair, and load it before the first paint next time (see the script in their <head>).
+export function useFonts(pair) {
+  try { if (!pair || localStorage.getItem('frame-fonts') === pair) return; localStorage.setItem('frame-fonts', pair); } catch {}
+  document.getElementById('fonts').href = `/api/fonts.css?pair=${pair}`;
 }
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

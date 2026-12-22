@@ -39,6 +39,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   font-size: 15px; font-weight: 700; opacity: .55; transition: opacity .2s; }
 .rail-btn svg { width: 34px; height: 34px; }
 .rail-btn.is-on { opacity: 1; background: rgba(255,255,255,.08); box-shadow: inset -5px 0 0 var(--amber); }
+a.rail-btn { color: inherit; text-decoration: none; }
 .rail-fill { flex: 1; }
 .rail-sync { height: 80px; opacity: .35; }
 .rail-sync.spin svg { animation: spin .8s linear infinite; }
@@ -207,6 +208,15 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .toast { position: fixed; left: 50%; bottom: 40px; transform: translate(-50%, 160px); background: var(--ink); color: var(--paper);
   padding: 18px 30px; border-radius: 40px; font-size: 22px; font-weight: 700; transition: transform .35s var(--spring); z-index: 60; }
 .toast.is-on { transform: translate(-50%, 0); }
+
+/* ── event alert ──────────────────────── */
+.alert { position: fixed; inset: 0; z-index: 55; display: none; place-items: center; background: rgba(17,17,17,.6); }
+.alert.is-on { display: grid; }
+.alert-card { --c: var(--ink); width: 1100px; background: var(--c); color: var(--c-ink); border-radius: 32px; padding: 48px 56px; text-align: center; animation: pop .5s var(--spring); }
+.alert-when { font-family: var(--display); font-size: 76px; font-weight: 700; line-height: 1.1; }
+.alert-title { font-family: var(--display); font-size: 58px; line-height: 1.15; margin: 16px 0 10px; overflow-wrap: anywhere; }
+.alert-sub { font-size: 30px; opacity: .9; }
+.alert-ok { margin-top: 34px; min-height: 84px; padding: 0 64px; border-radius: 42px; background: #fff; color: #111; font-size: 30px; font-weight: 800; }
 
 .setup { position: fixed; inset: 0; background: var(--paper); display: grid; place-content: center; text-align: center; gap: 20px; z-index: 99; }
 .setup h1 { font-family: var(--display); font-weight: 400; font-size: 96px; }

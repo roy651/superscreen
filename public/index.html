@@ -8,7 +8,8 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111'/%3E%3Cpath d='M14 34 32 18l18 16v14H14z' fill='%23F2EEE6'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="/api/fonts.css">
+  <link rel="stylesheet" id="fonts" href="/api/fonts.css">
+  <script>try { var f = localStorage.getItem('frame-fonts'); if (f) document.getElementById('fonts').href = '/api/fonts.css?pair=' + encodeURIComponent(f); } catch (e) {}</script>
   <link rel="stylesheet" href="/frame.css">
 </head>
 <body>
@@ -25,6 +26,9 @@
       </button>
       <div class="rail-fill"></div>
       <div class="build" id="build"></div>
+      <a class="rail-btn" href="/settings?from=wall">
+        <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>הגדרות</span>
+      </a>
       <button class="rail-btn rail-sync" id="sync" aria-label="רענון">
         <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
       </button>
@@ -38,6 +42,7 @@
 
     <div class="night" id="night"></div>
     <div class="sheet" id="sheet"></div>
+    <div class="alert" id="alert"></div>
     <div class="toast" id="toast"></div>
     <div class="setup" id="setup" hidden>
       <h1>כמעט סיימנו</h1>
