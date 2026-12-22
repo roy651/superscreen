@@ -21,6 +21,7 @@
 - **רשימות:** קניות ומשימות שמסמנים ישירות על הקיר, ודף לטלפון (`/lists`) להוספה מהסופר. אפשר להשתמש במסד הנתונים המובנה או לסנכרן עם [Todoist](https://todoist.com).
 - **תמונות:** אחרי שלוש דקות בלי מגע, המסך הופך למצגת מאלבום משותף ב־Google Photos. תמונות לאורך מוצגות בזוגות, ותמונות מ״היום לפני שנה״ מופיעות לעיתים קרובות יותר.
 - **תיבת הודעות ל־AI:** העוזר שלכם (ChatGPT,‏ Claude, סקריפט, כל מה שיודע לשלוח בקשת רשת) יכול לפרסם על המסך תקציר יומי ותזכורות. ראו [docs/ai-inbox.md](docs/ai-inbox.md).
+- **חדשות:** כותרות מתחלפות מאתרי החדשות שתבחרו (הארץ, ynet, וואלה, מעריב, mako, או כל כתובת RSS).
 - **ימי הולדת וספירה לאחור:** ״🎂 סבא בעוד 3 ימים״ ו״✈️ חופשה בים בעוד 12 יום״ מתחת לתאריך, וכרטיס תזכורת ביום עצמו.
 - **הבדיחה היומית:** בדיחה שמתאימה לילדים, עם תשובה שמתגלה בהקשה. היא מגיעה מרשימה מובנית של 78 בדיחות בעברית, או נכתבת במיוחד על ידי Claude אם מוסיפים מפתח API של Anthropic.
 - **מצב לילה:** בין 21:30 ל־6:00 המסך מתעמעם לשעון ולאירוע הראשון של מחר.
@@ -41,13 +42,13 @@ npm run demo
 
 <div dir="rtl">
 
-פתחו בדפדפן את <http://localhost:4180/?k=demo>. תופיע משפחה בדויה עם נתונים לדוגמה, והכול ניתן להקשה. הוסיפו `--digest` (כלומר `npm run demo -- --digest`) כדי לראות את כרטיס התקציר של ה־AI, או `&at=08:30` לכתובת כדי להעמיד פנים שזו שעה אחרת ביום.
+פתחו בדפדפן את <http://localhost:4180/?k=demo>. תופיע משפחה בדויה עם נתונים לדוגמה, והכול ניתן להקשה. הוסיפו `--digest` (כלומר `npm run demo -- --digest`) כדי לראות את כרטיס התקציר של ה־AI, `--live-news` כדי לראות כותרות אמיתיות, או `&at=08:30` לכתובת כדי להעמיד פנים שזו שעה אחרת ביום.
 
 ## התקנה אמיתית
 
 ### 1. להתאים אליכם
 
-ערכו את [`lib/config.js`](lib/config.js): שם משק הבית, אזור הזמן, המיקום, האנשים והצבעים שלהם, איזה יומן שייך למי, השם והפעילויות של הילדים, והקניות הקבועות. ברירת המחדל היא תל אביב, שעון ישראל ומעלות צלזיוס. זה הקובץ היחיד שאמורים לגעת בו. הריצו שוב `npm run demo` כדי לבדוק את השינויים, ו־`npm test` כדי לבדוק את כללי היומן.
+ערכו את [`lib/config.js`](lib/config.js): שם משק הבית, אזור הזמן, המיקום, האנשים והצבעים שלהם, איזה יומן שייך למי, השם והפעילויות של הילדים, והקניות הקבועות. ברירת המחדל היא תל אביב, שעון ישראל ומעלות צלזיוס. באותו קובץ בוחרים גם את זוג הגופנים (`FONTS`) ואת אתרי החדשות (`NEWS`). זה הקובץ היחיד שאמורים לגעת בו. הריצו שוב `npm run demo` כדי לבדוק את השינויים, ו־`npm test` כדי לבדוק את כללי היומן.
 
 ### 2. להעלות ל־Vercel עם מסד נתונים של Neon
 
@@ -68,7 +69,7 @@ npm run demo
 | **Google Calendar** | הגדרות היומן ← בחירת יומן ← **שילוב היומן** ← העתקת **הכתובת הסודית בפורמט iCal**. הדביקו אותה במשתנה הסביבה המתאים (למשל `CAL_ALEX_PERSONAL`). כל כתובת iCal מתאימה (iCloud,‏ Outlook וכו׳). |
 | **תמונות** | צרו אלבום משותף ב־Google Photos, צרו קישור, ושימו אותו ב־`ALBUM_URL`. אפשר להוסיף תמונות מהטלפון של כל אחד. (זה קורא את דף השיתוף הציבורי; זו דרך לא רשמית שעלולה להישבר אם Google תשנה משהו. במקרה כזה נשמרת הרשימה התקינה האחרונה.) |
 | **Todoist** (לא חובה) | הגדירו `TODOIST_TOKEN` (ב־Settings → Integrations → Developer), וגם `TODOIST_SHOPPING_PROJECT` ו־`TODOIST_TODO_PROJECT` (מזהה הפרויקט מופיע בכתובת שלו). בלי אלה, הרשימות נשמרות במסד הנתונים שלכם. |
-| **בדיחות חדשות** (לא חובה) | `ANTHROPIC_API_KEY` מתוך [Claude Console](https://console.anthropic.com). עולה שבריר סנט ליום. |
+| **בדיחות חדשות** (לא חובה) | `ANTHROPIC_API_KEY` מתוך [Claude Console](https://console.anthropic.com). מוסיפים אותו ב־Vercel כמשתנה סביבה, אף פעם לא בתוך `lib/config.js`, כי הקובץ גלוי ב־GitHub. עולה שבריר סנט ליום. |
 | **תיבת הודעות ל־AI** (לא חובה) | `INBOX_TOKEN`: מפתח אקראי שני שיכול רק לפרסם הודעות. ראו [docs/ai-inbox.md](docs/ai-inbox.md). |
 | **ימי הולדת** | טענו אותם פעם אחת עם `curl` (למטה), או בקשו מעוזר ה־AI שלכם. |
 
@@ -104,6 +105,8 @@ lib/calendar.js     reads iCal feeds, sorts events into people's columns
 lib/weather.js      Open-Meteo forecast (free, no key) + the plain-Hebrew tip
 lib/lists.js        shopping/to-do, in Postgres or Todoist
 lib/photos.js       Google Photos shared album → image list
+lib/news.js         rotating headlines from RSS feeds
+lib/fonts.js        the font pairs
 lib/notes.js        AI inbox: digests and reminders
 lib/birthdays.js    birthdays → pills and reminder cards
 lib/joke.js         joke of the day (built-in Hebrew list, or Claude)
@@ -123,7 +126,7 @@ scripts/demo.mjs    the offline demo server
 ## קרדיטים
 
 - המקור נבנה על ידי Kevin Roose (עם הרבה עזרה מ־Claude Code): [machinegods/superscreen](https://github.com/machinegods/superscreen). הסיפור המלא ב־[Machine Gods](https://machinegods.fm).
-- העיצוב (נייר ודיו, הגופנים Archivo ו־Instrument Serif, צבע לכל אדם) והגישה לאפליקציית הקיוסק מגיעים מ־[photo-frame-dashboard](https://github.com/wesbos/photo-frame-dashboard) של Wes Bos (רישיון MIT), שהוא גם המקום להתחיל בו אם רוצים לפרוץ מסגרת. האותיות העבריות: Heebo ו־Frank Ruhl Libre.
+- העיצוב (נייר ודיו, צבע לכל אדם) והגישה לאפליקציית הקיוסק מגיעים מ־[photo-frame-dashboard](https://github.com/wesbos/photo-frame-dashboard) של Wes Bos (רישיון MIT), שהוא גם המקום להתחיל בו אם רוצים לפרוץ מסגרת. הגופנים (Rubik,‏ Heebo ואחרים) מ־[Google Fonts](https://fonts.google.com).
 - מזג האוויר מ־[Open-Meteo](https://open-meteo.com). פענוח היומנים עם [ical-expander](https://github.com/mifi/ical-expander).
 
 ## רישיון

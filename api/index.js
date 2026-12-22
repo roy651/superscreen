@@ -5,10 +5,12 @@ import { loadCalendars, laneEvents, todayInTz } from '../lib/calendar.js';
 import { loadWeather } from '../lib/weather.js';
 import { jokeOfTheDay } from '../lib/joke.js';
 import { loadAlbum } from '../lib/photos.js';
+import { loadNews } from '../lib/news.js';
+import { fontsCss } from '../lib/fonts.js';
 import { postNote, activeNotes, dismissNote } from '../lib/notes.js';
 import { upcomingBirthdays, saveBirthdays, allBirthdays, deleteBirthday } from '../lib/birthdays.js';
 import { listItems, addItem, toggleItem, deleteItem, clearChecked, useTodoist } from '../lib/lists.js';
-import { PEOPLE, FAMILY, COUNTDOWNS, USUALS, CHORES, TZ, HOME, HOUSEHOLD } from '../lib/config.js';
+import { PEOPLE, FAMILY, COUNTDOWNS, USUALS, CHORES, TZ, HOME, HOUSEHOLD, NEWS } from '../lib/config.js';
 
 const MIN = 60000;
 const VERSION = process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || 'dev';
@@ -37,7 +39,7 @@ const settle = async (p, fallback = null) => { try { return await p; } catch (er
 async function state() {
   const today = todayInTz();
   const birthdays = await settle(upcomingBirthdays(today), []);
-  const [cal, weather, joke, items, photos, lanes, notes] = await Promise.all([
+  const [cal, weather, joke, items, photos, lanes, notes, news] = await Promise.all([
     settle(cached('calendars', 10 * MIN, loadCalendars), { byCal: {}, errors: ['calendar unavailable'] }),
     settle(cached('weather', 15 * MIN, loadWeather)),
     settle(jokeOfTheDay(today)),
@@ -45,6 +47,7 @@ async function state() {
     process.env.ALBUM_URL ? settle(cached('photos', 6 * 60 * MIN, () => loadAlbum(process.env.ALBUM_URL)), []) : [],
     settle(sql`SELECT uid, lane FROM frame_lanes`, []),
     settle(activeNotes(), { digest: null, reminders: [] }),
+    NEWS.sites.length ? settle(cached('news', 15 * MIN, loadNews)) : null,
   ]);
   return {
     version: VERSION, today, tz: TZ, place: HOME.name, household: HOUSEHOLD,
@@ -55,6 +58,7 @@ async function state() {
     joke: joke && { setup: joke.setup, punchline: joke.punchline, emoji: joke.emoji },
     countdowns: COUNTDOWNS.filter((c) => c.date >= today),
     photos, notes,
+    news: { items: news?.items || [], seconds: NEWS.seconds },
     birthdays: birthdays.map(({ name, date, in: n, turns }) => ({ name, date, in: n, turns })),
   };
 }
@@ -64,6 +68,7 @@ export default {
     const url = new URL(request.url);
     const path = url.searchParams.get('path') || '';
     if (path === 'version') return json({ version: VERSION });
+    if (path === 'fonts.css') return new Response(fontsCss(), { headers: { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-cache' } });
     if (path === 'inbox' && request.method === 'POST') {
       if (!inboxAuthorized(request, url)) return json({ error: 'unauthorized' }, 401);
       try {
@@ -129,7 +134,7 @@ export default {
         return json({ birthdays: await allBirthdays() });
       }
       if (path === 'refresh' && request.method === 'POST') {
-        await sql`DELETE FROM frame_cache WHERE key IN ('calendars', 'weather', 'photos')`;
+        await sql`DELETE FROM frame_cache WHERE key IN ('calendars', 'weather', 'photos', 'news')`;
         return json(await state());
       }
       if (path === 'debug') {

@@ -97,7 +97,7 @@ function renderNext() {
   }
   const p = person(e.lane);
   const mins = Math.round((new Date(e.start) - now) / MIN);
-  const count = mins < 90 ? `<b class="num">${mins}</b><span>דק׳</span>` : `<b class="num">${ltr(clk(new Date(e.start)))}</b>`;
+  const count = mins < 90 ? `<b class="num">${mins}</b><span>דק׳</span>` : `<b class="num is-time">${ltr(clk(new Date(e.start)))}</b>`;
   return `<button class="next" style="${colorVars(p)}" data-ev="${esc(e.id)}">
     <div style="min-width:0"><div class="label">הבא בתור · ${esc(p.name)}${e.kind === 'work' ? ' · עבודה' : ''}</div>
     <div class="next-title" dir="${dir(e.title)}">${esc(e.title)}</div>
@@ -190,6 +190,22 @@ function renderList(list, title) {
   </div>`;
 }
 
+// One headline at a time. rotateNews() swaps it in place, so the rest of the screen isn't redrawn.
+let newsIdx = 0;
+function renderNews(isNew) {
+  const items = S.news?.items || [];
+  if (!items.length) return '';
+  const h = items[newsIdx % items.length];
+  return `<div class="news ${isNew ? 'is-new' : ''}"><div class="label">חדשות · ${inline(h.site)}${h.at ? ` · ${clk(new Date(h.at))}` : ''}</div>
+    <div class="news-title" dir="${dir(h.title)}">${esc(h.title)}</div></div>`;
+}
+function rotateNews() {
+  const el = $('.news');
+  if (!el || view !== 'today' || S.news.items.length < 2) return;
+  newsIdx = (newsIdx + 1) % S.news.items.length;
+  el.outerHTML = renderNews(true);
+}
+
 // Biggest type that still fits the dispatch card.
 function fitDispatch() {
   const card = document.querySelector('.dispatch');
@@ -205,7 +221,7 @@ function renderToday() {
   $('#view-today').innerHTML = `<div class="today">
     ${renderClock()}${renderWeather()}${renderJoke()}
     <div class="main">${renderNextRow()}${renderLanes()}</div>
-    <div class="side">${renderList('shopping', 'קניות')}${renderList('todo', 'משימות')}</div>
+    <div class="side">${renderList('shopping', 'קניות')}${renderList('todo', 'משימות')}${renderNews()}</div>
   </div>`;
   fitDispatch();
 }
@@ -560,4 +576,5 @@ else {
   setInterval(() => { if (!isNight() && S?.listsLive) loadItems(); }, 30000);
   setInterval(checkVersion, 2 * MIN);
   setInterval(tick, 20000);
+  setInterval(rotateNews, Math.max(5, S?.news?.seconds || 15) * 1000);
 }

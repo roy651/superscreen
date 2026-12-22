@@ -7,6 +7,8 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { laneEvents, todayInTz } from '../lib/calendar.js';
 import { loadWeather } from '../lib/weather.js';
+import { loadNews } from '../lib/news.js';
+import { fontsCss } from '../lib/fonts.js';
 import * as cfg from '../lib/config.js';
 
 const PORT = Number(process.env.PORT) || 4180;
@@ -61,7 +63,15 @@ if (process.argv.includes('--live-weather')) {
   try { weather = await loadWeather(); } catch { console.log('(offline: using sample weather)'); }
 }
 
+// Made-up headlines by default; --live-news reads the real sites chosen in lib/config.js.
+let news = ['נפתחה ספרייה חדשה בשכונה, עם פינת קריאה לילדים', 'הגשם חוזר: בסוף השבוע צפויים ממטרים ברוב אזורי הארץ', 'מחקר: משפחות שאוכלות יחד צוחקות יותר']
+  .map((title, i) => ({ title, site: 'לדוגמה', at: new Date(Date.now() - (i + 1) * 25 * 60000).toISOString() }));
+if (process.argv.includes('--live-news')) {
+  try { news = (await loadNews()).items; console.log(`(live news: ${news.length} headlines)`); } catch (err) { console.log(`(live news failed: ${err.message}; using sample headlines)`); }
+}
+
 const state = () => ({
+  news: { items: cfg.NEWS.sites.length ? news : [], seconds: cfg.NEWS.seconds },
   version: 'dev', today: todayInTz(), tz: cfg.TZ, place: cfg.HOME.name, household: cfg.HOUSEHOLD,
   people: cfg.PEOPLE, family: cfg.FAMILY, events: laneEvents(byCal, lanes),
   calendars: { configured: 1, errors: [] }, weather, items, usuals: cfg.USUALS, chores: cfg.CHORES,
@@ -81,6 +91,7 @@ http.createServer(async (req, res) => {
 
   if (url.pathname.startsWith('/api/')) {
     const p = url.pathname.slice(5);
+    if (p === 'fonts.css') { res.setHeader('Content-Type', 'text/css; charset=utf-8'); return res.end(fontsCss(process.env.FONTS || cfg.FONTS)); }
     if (p === 'version') return json({ version: 'dev' });
     if (p === 'state' || p === 'refresh') return json(state());
     if (p === 'items' && req.method === 'GET') return json({ items });
