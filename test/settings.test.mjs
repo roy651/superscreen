@@ -76,3 +76,17 @@ test('family members: add, change, remove', async () => {
   await assert.rejects(change(s, { removePerson: s.people[0].id }, checks), SettingsError);
   assert.equal(effective(await change(s, { household: 'משפחת כהן' }, checks)).household, 'משפחת כהן');
 });
+
+test('a refused Claude key says why', async () => {
+  const { checkClaudeKey } = await import('../lib/settings.js');
+  const real = globalThis.fetch;
+  try {
+    for (const [status, why] of [[400, /Scope/], [401, /לא קיבל/], [403, /הרשאה/], [500, /נסו שוב/]]) {
+      globalThis.fetch = async () => new Response(JSON.stringify({ type: 'error', error: { type: 'x', message: 'x' } }), { status, headers: { 'content-type': 'application/json' } });
+      await assert.rejects(checkClaudeKey('sk-ant-api03-x'), (e) => e instanceof SettingsError && why.test(e.message));
+    }
+  } finally { globalThis.fetch = real; }
+  await assert.rejects(checkClaudeKey('sk-ant-admin01-x'), /Admin/);
+  const s = await change({}, { jokeKey: ` \u200f${KEY}\u200e\n` }, checks);
+  assert.equal(effective(s).jokeKey, KEY);
+});
