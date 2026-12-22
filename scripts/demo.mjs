@@ -67,6 +67,7 @@ if (process.argv.includes('--live-weather')) {
 let news = ['נפתחה ספרייה חדשה בשכונה, עם פינת קריאה לילדים', 'הגשם חוזר: בסוף השבוע צפויים ממטרים ברוב אזורי הארץ', 'מחקר: משפחות שאוכלות יחד צוחקות יותר']
   .map((title, i) => ({ title, site: 'לדוגמה', at: new Date(Date.now() - (i + 1) * 25 * 60000).toISOString() }));
 if (process.argv.includes('--live-news')) {
+  console.log(`Loading live news from ${cfg.NEWS.sites.join(', ')} (up to 10 seconds)…`);
   try { news = (await loadNews()).items; console.log(`(live news: ${news.length} headlines)`); } catch (err) { console.log(`(live news failed: ${err.message}; using sample headlines)`); }
 }
 
@@ -114,4 +115,8 @@ http.createServer(async (req, res) => {
     function F(){return arguments.length?new (Function.prototype.bind.apply(D,[null].concat([].slice.call(arguments))))():new D(D.now()+off)}
     F.prototype=D.prototype;F.now=function(){return D.now()+off};F.parse=D.parse;F.UTC=D.UTC;window.Date=F;})()</script>`);
   res.end(out);
-}).listen(PORT, '127.0.0.1', () => console.log(`Superscreen demo: http://localhost:${PORT}/?k=demo  (phone lists: /lists?k=demo)`));
+}).listen(PORT, '127.0.0.1', () => console.log(`
+Superscreen is running. Open these in your browser:
+  Wall screen:  http://localhost:${PORT}/?k=demo
+  Phone lists:  http://localhost:${PORT}/lists?k=demo
+Keep this window open. Press Ctrl+C to stop.`));
