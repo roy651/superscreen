@@ -71,7 +71,7 @@ export default {
         const ct = request.headers.get('content-type') || '';
         const body = ct.includes('json') ? await request.json() : Object.fromEntries(await request.formData());
         const id = await postNote(body);
-        if (!ct.includes('json')) return new Response('<!doctype html><meta name=viewport content="width=device-width"><body style="font:20px system-ui;padding:40px">Posted to the screen. ✓</body>', { headers: { 'Content-Type': 'text/html' } });
+        if (!ct.includes('json')) return new Response('<!doctype html><html lang="he" dir="rtl"><meta name=viewport content="width=device-width"><body style="font:20px system-ui;padding:40px">פורסם על המסך. ✓</body>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
         return json({ ok: true, id });
       } catch (err) { return json({ error: err.message }, 400); }
     }

@@ -1,29 +1,33 @@
-# Putting Superscreen on a photo frame
+<div dir="rtl">
 
-Cheap Wi-Fi photo frames (Frameo, Uhale and the many no-name brands on Amazon) are Android tablets with a nice big touchscreen, locked to a single photo app. With some patience you can replace that app with a full-screen browser that shows Superscreen.
+# להעלות את Superscreen על מסגרת תמונות
 
-**Start with Wes Bos's [photo-frame-dashboard](https://github.com/wesbos/photo-frame-dashboard).** It has a guide for each of dozens of frame models and a ready-made kiosk app. This page is a summary of how the process goes, plus things learned the hard way.
+מסגרות תמונות זולות עם Wi-Fi‏ (Frameo,‏ Uhale ושלל המותגים האלמוניים באמזון) הן בעצם טאבלטים של אנדרואיד עם מסך מגע גדול ויפה, שנעולים על אפליקציית תמונות אחת. עם קצת סבלנות אפשר להחליף אותה בדפדפן במסך מלא שמציג את Superscreen.
 
-> ⚠️ You're modifying a device's firmware. Back it up first (the guides show how), go slowly, and accept that you might brick a $70 frame. If that sounds like no fun, use a tablet instead. It works just as well.
+**התחילו עם [photo-frame-dashboard](https://github.com/wesbos/photo-frame-dashboard) של Wes Bos.** יש בו מדריך לכל אחד מעשרות דגמי מסגרות ואפליקציית קיוסק מוכנה (באנגלית). הדף הזה מסכם איך התהליך נראה, ומוסיף דברים שנלמדו בדרך הקשה.
 
-## The steps
+> ⚠️ אתם משנים את הקושחה של מכשיר. גבו אותה קודם (המדריכים מסבירים איך), התקדמו לאט, וקחו בחשבון שאולי תהרסו מסגרת של 70 דולר. אם זה לא נשמע כיף, השתמשו בטאבלט. זה עובד טוב באותה מידה.
 
-1. **Pick a frame that's known to work.** Check the [device index](https://github.com/wesbos/photo-frame-dashboard/blob/main/docs/devices.md). Look up the board in Settings → About before you start, because frames sold under the same name can have different insides. A 15.6" frame is a great kitchen size.
-2. **Get ADB access** (Android's debugging connection over USB). On some frames it's on out of the box; on others it takes a few tricks. Your model's guide covers this.
-3. **Back up the firmware** before you change anything.
-4. **Install the kiosk app** from `dashboard/kiosk/` in that repo, set it as the home app, and point it at `https://your-project.vercel.app/?k=YOUR_FRAME_TOKEN`.
-5. **Turn off the original photo app** so it doesn't take the screen back: `adb shell pm disable-user net.frameo.frame` (Frameo). Disable any vendor updater too, so an update doesn't undo your work. `pm enable` reverses this.
+## השלבים
 
-## Things learned the hard way
+1. **בחרו מסגרת שידוע שעובדת.** בדקו את [רשימת המכשירים](https://github.com/wesbos/photo-frame-dashboard/blob/main/docs/devices.md). לפני שמתחילים, בדקו איזה לוח יש במכשיר תחת Settings → About, כי מסגרות שנמכרות באותו שם יכולות להיות שונות מבפנים. מסגרת של 15.6 אינץ׳ היא גודל מצוין למטבח.
+2. **השיגו גישת ADB** (חיבור ניפוי השגיאות של אנדרואיד דרך USB). בחלק מהמסגרות היא פעילה מהקופסה; באחרות צריך כמה תרגילים. המדריך לדגם שלכם מסביר.
+3. **גבו את הקושחה** לפני שמשנים משהו.
+4. **התקינו את אפליקציית הקיוסק** מהתיקייה `dashboard/kiosk/` באותו מאגר, הגדירו אותה כאפליקציית הבית, וכוונו אותה אל `https://your-project.vercel.app/?k=YOUR_FRAME_TOKEN`.
+5. **כבו את אפליקציית התמונות המקורית** כדי שלא תשתלט חזרה על המסך: `adb shell pm disable-user net.frameo.frame` (ב־Frameo). השביתו גם את מנגנון העדכון של היצרן, כדי שעדכון לא יבטל את העבודה שלכם. הפקודה `pm enable` מחזירה את המצב לקדמותו.
 
-- **Cables:** many frames won't connect over USB-C-to-USB-C. Use a **USB-A to USB-C** data cable, through a hub if your laptop only has USB-C ports.
-- **Old browser engine:** some frames ship with an ancient Android System WebView (version 74 on one Android 10 frame). Modern CSS won't render properly on it. If the screen looks broken, check the WebView version (`adb shell dumpsys webviewupdate`) and look in the repo for how others have updated it on your board.
-- **Boot screen:** on some frames, the original app is what ends the boot animation. After you disable it, the frame can sit on the boot logo forever. The guides cover fixes.
-- **Sound and mic:** most frames have a speaker but no microphone. A USB speakerphone is the easiest way to add one.
-- **Let Claude Code drive.** ADB is a command-line tool, and these frames are poorly documented, so an AI coding agent is genuinely good at this. Plug in the frame, open the photo-frame-dashboard repo in Claude Code, tell it which frame you have, and work through it together. Read each command before you approve it.
+## דברים שנלמדו בדרך הקשה
 
-## Without hacking anything
+- **כבלים:** הרבה מסגרות לא מתחברות בכבל USB-C ל־USB-C. השתמשו בכבל נתונים **USB-A ל־USB-C**, דרך מפצל אם למחשב שלכם יש רק חיבורי USB-C.
+- **מנוע דפדפן ישן:** חלק מהמסגרות מגיעות עם Android System WebView עתיק (גרסה 74 במסגרת אחת עם אנדרואיד 10). CSS מודרני לא יוצג בו כמו שצריך. אם המסך נראה שבור, בדקו את גרסת ה־WebView‏ (`adb shell dumpsys webviewupdate`) וחפשו במאגר איך אחרים עדכנו אותו בלוח שלכם.
+- **מסך האתחול:** בחלק מהמסגרות, האפליקציה המקורית היא זו שמסיימת את אנימציית האתחול. אחרי שמשביתים אותה, המסגרת עלולה להיתקע על הלוגו לנצח. במדריכים יש פתרונות.
+- **קול ומיקרופון:** לרוב המסגרות יש רמקול אבל אין מיקרופון. רמקול־דיבורית USB הוא הדרך הקלה ביותר להוסיף אחד.
+- **תנו ל־Claude Code לנהוג.** ADB הוא כלי שורת פקודה, והמסגרות האלה כמעט לא מתועדות, ולכן סוכן תכנות מבוסס AI באמת טוב בזה. חברו את המסגרת, פתחו את המאגר photo-frame-dashboard ב־Claude Code, ספרו לו איזו מסגרת יש לכם, ועבדו יחד. קראו כל פקודה לפני שאתם מאשרים אותה.
 
-- **Android tablet:** install a kiosk browser (Fully Kiosk Browser is popular) and set the start URL.
-- **iPad:** open the link in Safari, tap Share → Add to Home Screen, then use Guided Access to lock it to that app.
-- **Old laptop or a monitor with a Raspberry Pi:** run Chrome with `--kiosk https://your-project.vercel.app/?k=…`. Touch is nice to have but not required.
+## בלי לפרוץ כלום
+
+- **טאבלט אנדרואיד:** התקינו דפדפן קיוסק (Fully Kiosk Browser פופולרי) והגדירו את כתובת הפתיחה.
+- **iPad:** פתחו את הקישור ב־Safari, הקישו על שיתוף ← הוספה למסך הבית, ואז השתמשו ב״גישה מודרכת״ כדי לנעול את המכשיר על האפליקציה.
+- **מחשב נייד ישן או מסך עם Raspberry Pi:** הריצו את Chrome עם `--kiosk https://your-project.vercel.app/?k=…`. מסך מגע נחמד, אבל לא חובה.
+
+</div>

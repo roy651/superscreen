@@ -1,5 +1,5 @@
 // The wall display. Plain ES modules, no build step.
-import { api, token, ICONS, esc } from './shared.js';
+import { api, token, ICONS, esc, dir, inline, ltr } from './shared.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const MIN = 60000;
@@ -17,22 +17,25 @@ let nightPeek = 0;
 const pad = (n) => String(n).padStart(2, '0');
 const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const hm = (d) => { const h = d.getHours() % 12 || 12; return d.getMinutes() ? `${h}:${pad(d.getMinutes())}` : `${h}`; };
-const clk = (d) => `${d.getHours() % 12 || 12}:${pad(d.getMinutes())}`;
-const ampm = (d) => (d.getHours() < 12 ? 'AM' : 'PM');
-// "10 – 11:30 AM", or "11:30 AM – 1 PM" when it crosses noon.
+const clk = (d) => `${d.getHours()}:${pad(d.getMinutes())}`; // 24-hour, as usual in Hebrew
+// "10:00 – 11:30", always laid out left to right.
 const timeRange = (e) => {
   const s = new Date(e.start), en = new Date(e.end);
-  if (en - s < 60000) return `${hm(s)} ${ampm(s)}`;
-  return ampm(s) === ampm(en) ? `${hm(s)} – ${hm(en)} ${ampm(en)}` : `${hm(s)} ${ampm(s)} – ${hm(en)} ${ampm(en)}`;
+  return ltr(en - s < 60000 ? clk(s) : `${clk(s)} – ${clk(en)}`);
 };
-// Multi-day all-day events: "thru Sat" (the end date is exclusive in iCal).
+// Multi-day all-day events: "עד שבת" (the end date is exclusive in iCal).
 const thru = (e) => {
   const last = addDays(new Date(`${e.end}T00:00:00`), -1);
-  return dayKey(last) > e.start ? ` · thru ${DOW[last.getDay()].slice(0, 3)}` : '';
+  return dayKey(last) > e.start ? ` · עד ${DOW_SHORT[last.getDay()]}` : '';
 };
-const DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DOW = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+const DOW_SHORT = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'שבת'];
+const dayName = (d) => (d.getDay() === 6 ? 'שבת' : `יום ${DOW[d.getDay()]}`);
+const MON = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+const dateName = (d) => `${d.getDate()} ב${MON[d.getMonth()]}`;
+// Hebrew counts: a dual form for two, plural up to ten, singular from eleven.
+const inDays = (n) => (n === 0 ? 'היום!' : n === 1 ? 'מחר' : n === 2 ? 'בעוד יומיים' : `בעוד ${n} ${n <= 10 ? 'ימים' : 'יום'}`);
+const yearsAgo = (n) => `היום לפני ${n === 1 ? 'שנה' : n === 2 ? 'שנתיים' : `${n} ${n <= 10 ? 'שנים' : 'שנה'}`}`;
 
 function onDay(e, key) {
   if (e.allDay) return e.start <= key && key < e.end;
@@ -47,25 +50,23 @@ const daysUntil = (ymd) => Math.round((new Date(`${ymd}T00:00:00`) - new Date(`$
 // ── today ────────────────────────────────────────────────
 function renderClock() {
   const now = new Date();
-  const cd = (S?.countdowns || []).map((c) => {
-    const n = daysUntil(c.date);
-    return `<span class="countdown">${c.emoji} ${esc(c.label)} ${n === 0 ? 'is today!' : n === 1 ? 'tomorrow' : `in ${n} days`}</span>`;
-  }).concat((S?.birthdays || []).filter((b) => b.in > 0).slice(0, 3).map((b) =>
-    `<span class="countdown">🎂 ${esc(b.name)} ${b.in === 1 ? 'tomorrow' : `in ${b.in} days`}</span>`)).join(' · ');
+  const cd = (S?.countdowns || []).map((c) =>
+    `<span class="countdown">${c.emoji} ${inline(c.label)} ${inDays(daysUntil(c.date))}</span>`).concat((S?.birthdays || []).filter((b) => b.in > 0).slice(0, 3).map((b) =>
+    `<span class="countdown">🎂 ${inline(b.name)} ${inDays(b.in)}</span>`)).join(' · ');
   return `<div class="clock top">
-    <div class="clock-time num">${clk(now)}<sup>${ampm(now)}</sup></div>
-    <div><div class="clock-date"><b>${DOW[now.getDay()]}</b><span class="serif">${MON[now.getMonth()]} ${now.getDate()}</span></div>${cd}</div>
+    <div class="clock-time num">${ltr(clk(now))}</div>
+    <div><div class="clock-date"><b>${dayName(now)}</b><span class="serif">${dateName(now)}</span></div>${cd}</div>
   </div>`;
 }
 
 function renderWeather() {
   const w = S.weather;
-  if (!w) return `<div class="wx top"><div class="wx-advice">Weather is taking a nap.</div></div>`;
+  if (!w) return `<div class="wx top"><div class="wx-advice">מזג האוויר יצא לנמנם.</div></div>`;
   return `<div class="wx top">
-    <div class="wx-now">${ICONS[w.now.icon]}<span class="wx-temp num">${w.now.t}°</span></div>
-    <div class="wx-meta"><b>${esc(w.now.text)}</b><span>H ${w.hi}° · L ${w.lo}° · feels ${w.now.feels}°</span></div>
+    <div class="wx-now">${ICONS[w.now.icon]}<span class="wx-temp num">${ltr(`${w.now.t}°`)}</span></div>
+    <div class="wx-meta"><b>${esc(w.now.text)}</b><span>${ltr(`${w.lo}° – ${w.hi}°`)} · מרגיש כמו ${ltr(`${w.now.feels}°`)}</span></div>
     <div class="wx-advice">${esc(w.advice)}</div>
-    <div class="wx-hours">${w.hours.map((h) => `<div class="wx-hour"><span class="lbl">${h.label}</span>${ICONS[h.icon]}<span class="num">${h.t}°</span><span class="pop">${h.pop >= 30 ? `${h.pop}%` : ''}</span></div>`).join('')}</div>
+    <div class="wx-hours">${w.hours.map((h) => `<div class="wx-hour"><span class="lbl">${h.label}</span>${ICONS[h.icon]}<span class="num">${ltr(`${h.t}°`)}</span><span class="pop">${h.pop >= 30 ? `${h.pop}%` : ''}</span></div>`).join('')}</div>
   </div>`;
 }
 
@@ -73,9 +74,9 @@ function renderJoke() {
   const j = S.joke;
   if (!j) return `<div class="joke"></div>`;
   return `<button class="joke ${jokeOpen ? 'open' : ''}" data-act="joke">
-    <div class="label"><span>Joke of the day</span></div>
+    <div class="label"><span>הבדיחה היומית</span></div>
     <div class="joke-q">${esc(j.setup)}</div>
-    <div class="joke-a">${jokeOpen ? esc(j.punchline) : 'Tap for the answer'}</div>
+    <div class="joke-a">${jokeOpen ? esc(j.punchline) : 'הקישו לתשובה'}</div>
     <div class="joke-emoji">${esc(j.emoji || '😄')}</div>
   </button>`;
 }
@@ -89,18 +90,18 @@ function renderNext() {
   if (!e) {
     const tmrw = timed.find((x) => dayKey(new Date(x.start)) === dayKey(addDays(now, 1)));
     return `<div class="next next--calm">
-      <div><div class="label">${cur ? `Now · ${esc(person(cur.lane).name)}` : 'The rest of today'}</div>
-      <div class="next-title">${cur ? esc(cur.title) : 'Nothing else scheduled.'}</div>
-      <div class="next-sub">${tmrw ? `Tomorrow starts with ${esc(tmrw.title)} at ${hm(new Date(tmrw.start))} ${ampm(new Date(tmrw.start))}` : 'Enjoy the quiet.'}</div></div>
+      <div><div class="label">${cur ? `עכשיו · ${esc(person(cur.lane).name)}` : 'בהמשך היום'}</div>
+      <div class="next-title" dir="${cur ? dir(cur.title) : 'rtl'}">${cur ? esc(cur.title) : 'אין עוד תוכניות.'}</div>
+      <div class="next-sub">${tmrw ? `מחר מתחיל עם ${inline(tmrw.title)} בשעה ${clk(new Date(tmrw.start))}` : 'תיהנו מהשקט.'}</div></div>
     </div>`;
   }
   const p = person(e.lane);
   const mins = Math.round((new Date(e.start) - now) / MIN);
-  const count = mins < 90 ? `<b class="num">${mins}</b><span>min</span>` : `<b class="num">${hm(new Date(e.start))}</b><span>${ampm(new Date(e.start))}</span>`;
+  const count = mins < 90 ? `<b class="num">${mins}</b><span>דק׳</span>` : `<b class="num">${ltr(clk(new Date(e.start)))}</b>`;
   return `<button class="next" style="${colorVars(p)}" data-ev="${esc(e.id)}">
-    <div style="min-width:0;text-align:left"><div class="label">Next up · ${esc(p.name)}${e.kind === 'work' ? ' · work' : ''}</div>
-    <div class="next-title">${esc(e.title)}</div>
-    <div class="next-sub">${timeRange(e)}${e.loc ? ` · ${esc(e.loc)}` : ''}</div></div>
+    <div style="min-width:0"><div class="label">הבא בתור · ${esc(p.name)}${e.kind === 'work' ? ' · עבודה' : ''}</div>
+    <div class="next-title" dir="${dir(e.title)}">${esc(e.title)}</div>
+    <div class="next-sub">${timeRange(e)}${e.loc ? ` · ${inline(e.loc)}` : ''}</div></div>
     <div class="next-count">${count}</div>
   </button>`;
 }
@@ -114,20 +115,20 @@ function renderNextRow() {
   const p = S.people.find((x) => x.name.toLowerCase() === (r.who || '').toLowerCase());
   return `<div class="next-row">${lead}
     <div class="remind ${r.urgent ? 'urgent' : ''}" ${p ? `style="${colorVars(p)}"` : ''}>
-      <div class="remind-head"><span>🔔 ${r.urgent ? 'Important' : 'Reminder'}${p ? ` · ${esc(p.name)}` : ''}</span>
-        ${rs.length > 1 ? `<button class="remind-more" data-rem-next>${(remIdx % rs.length) + 1} of ${rs.length} ›</button>` : ''}</div>
-      <div class="remind-title">${esc(r.title || r.body)}</div>
-      ${r.title && r.body ? `<div class="remind-body">${esc(r.body)}</div>` : ''}
-      <button class="remind-x" data-rem-dismiss="${r.id}" aria-label="Dismiss">✕</button>
+      <div class="remind-head"><span>🔔 ${r.urgent ? 'חשוב' : 'תזכורת'}${p ? ` · ${esc(p.name)}` : ''}</span>
+        ${rs.length > 1 ? `<button class="remind-more" data-rem-next>${(remIdx % rs.length) + 1} מתוך ${rs.length} ›</button>` : ''}</div>
+      <div class="remind-title" dir="${dir(r.title || r.body)}">${esc(r.title || r.body)}</div>
+      ${r.title && r.body ? `<div class="remind-body" dir="${dir(r.body)}">${esc(r.body)}</div>` : ''}
+      <button class="remind-x" data-rem-dismiss="${r.id}" aria-label="סגירה">✕</button>
     </div></div>`;
 }
 
 function evHtml(e, now) {
   const p = person(e.lane);
-  if (e.allDay) return `<button class="ev ev--all" style="${colorVars(p)}" data-ev="${esc(e.id)}"><div class="ev-title">${esc(e.title)}${thru(e)}</div></button>`;
+  if (e.allDay) return `<button class="ev ev--all" style="${colorVars(p)}" data-ev="${esc(e.id)}"><div class="ev-title" dir="${dir(e.title)}">${esc(e.title)}${thru(e)}</div></button>`;
   const s = new Date(e.start), en = new Date(e.end);
   const cls = ['ev', e.kind === 'work' && 'ev--work', en <= now && 'ev--past', s <= now && en > now && 'ev--now'].filter(Boolean).join(' ');
-  return `<button class="${cls}" style="${colorVars(p)}" data-ev="${esc(e.id)}"><div class="ev-time num">${timeRange(e)}</div><div class="ev-title">${esc(e.title)}</div></button>`;
+  return `<button class="${cls}" style="${colorVars(p)}" data-ev="${esc(e.id)}"><div class="ev-time num">${timeRange(e)}</div><div class="ev-title" dir="${dir(e.title)}">${esc(e.title)}</div></button>`;
 }
 
 // Today, one column per person. Family events show in every column; each person's work is
@@ -136,7 +137,7 @@ function todayColumn(p, evs, now) {
   const left = evs.filter((e) => e.allDay || new Date(e.end) > now);
   const rows = [];
   for (const e of left.filter((x) => x.allDay)) {
-    rows.push(`<button class="c-row c-all" style="${colorVars(person(e.lane))}" data-ev="${esc(e.id)}">${esc(e.title)}${thru(e)}</button>`);
+    rows.push(`<button class="c-row c-all" style="${colorVars(person(e.lane))}" data-ev="${esc(e.id)}" dir="${dir(e.title)}">${esc(e.title)}${thru(e)}</button>`);
   }
   const timed = left.filter((e) => !e.allDay);
   const work = timed.filter((e) => e.kind === 'work' && e.lane === p.id);
@@ -148,16 +149,16 @@ function todayColumn(p, evs, now) {
   for (const it of items.slice(0, MAX)) {
     if (it.work) {
       const w = it.work, a = new Date(w[0].start), z = new Date(Math.max(...w.map((e) => +new Date(e.end))));
-      const range = w.length === 1 ? timeRange(w[0]) : `${hm(a)}${ampm(a) === ampm(z) ? '' : ` ${ampm(a)}`} – ${hm(z)} ${ampm(z)}`;
-      rows.push(`<button class="c-row c-work" data-go="week"><span class="c-time">${range}</span><span class="c-title">💼 ${w.length === 1 ? esc(w[0].title) : `${w.length} work events`}</span></button>`);
+      const range = w.length === 1 ? timeRange(w[0]) : ltr(`${clk(a)} – ${clk(z)}`);
+      rows.push(`<button class="c-row c-work" data-go="week"><span class="c-time">${range}</span><span class="c-title" dir="${w.length === 1 ? dir(w[0].title) : 'rtl'}">💼 ${w.length === 1 ? esc(w[0].title) : `${w.length} אירועי עבודה`}</span></button>`);
       continue;
     }
     const e = it.e, st = new Date(e.start), live = st <= now;
     const fam = e.lane !== p.id;
-    rows.push(`<button class="c-row${live ? ' c-now' : ''}${fam ? ' c-fam' : ''}" style="${colorVars(person(e.lane))}" data-ev="${esc(e.id)}"><span class="c-time">${live ? 'Now' : `${hm(st)} ${ampm(st)}`}</span><span class="c-title">${esc(e.title)}</span></button>`);
+    rows.push(`<button class="c-row${live ? ' c-now' : ''}${fam ? ' c-fam' : ''}" style="${colorVars(person(e.lane))}" data-ev="${esc(e.id)}"><span class="c-time">${live ? 'עכשיו' : clk(st)}</span><span class="c-title" dir="${dir(e.title)}">${esc(e.title)}</span></button>`);
   }
-  if (items.length > MAX) rows.push(`<button class="c-more" data-go="week">+${items.length - MAX} more</button>`);
-  const empty = p.kid ? 'Free to play!' : evs.length ? 'Done for the day.' : 'Free day.';
+  if (items.length > MAX) rows.push(`<button class="c-more" data-go="week">ועוד ${items.length - MAX}</button>`);
+  const empty = p.kid ? 'זמן לשחק!' : evs.length ? 'סיימנו להיום.' : 'יום פנוי.';
   return `<div class="c-col" style="${colorVars(p)}">
     <div class="c-head"><div class="avatar">${p.name[0]}</div><div class="c-name">${esc(p.name)}</div></div>
     ${rows.join('') || `<div class="c-empty">${empty}</div>`}
@@ -171,7 +172,7 @@ function renderLanes() {
   const cols = S.people.filter((p) => p.id !== S.family).map((p) =>
     todayColumn(p, today.filter((e) => e.lane === p.id || e.lane === S.family), now)).join('');
   return `<div class="glance" style="--cols:${S.people.filter((p) => p.id !== S.family).length}">
-    <div class="g-head"><div class="label">Today</div><button class="g-week" data-go="week">See the week ›</button></div>
+    <div class="g-head"><div class="label">היום</div><button class="g-week" data-go="week">לכל השבוע ›</button></div>
     <div class="c-cols">${cols}</div>
   </div>`;
 }
@@ -182,10 +183,10 @@ function renderList(list, title) {
   const done = items.length - open;
   return `<div class="card card--${list}">
     <div class="card-head"><div class="label">${title}<span class="count">${open || ''}</span></div>
-      <div class="card-acts">${done ? `<button class="clear-btn" data-clear="${list}">Clear ${done} ✓</button>` : ''}
-      <button class="add-btn" data-add="${list}" aria-label="Add">${ICONS.plus}</button></div></div>
-    <div class="items ${list === 'shopping' ? 'items--two' : ''}">${items.map((i) => `<button class="item ${i.done ? 'done' : ''}" data-item="${i.id}"><span class="check">${ICONS.check}</span><span class="item-t">${esc(i.text)}</span></button>`).join('')
-      || `<div class="empty">${list === 'shopping' ? 'Nothing to buy.' : 'All done. Nice.'}</div>`}</div>
+      <div class="card-acts">${done ? `<button class="clear-btn" data-clear="${list}">ניקוי ${done} ✓</button>` : ''}
+      <button class="add-btn" data-add="${list}" aria-label="הוספה">${ICONS.plus}</button></div></div>
+    <div class="items ${list === 'shopping' ? 'items--two' : ''}">${items.map((i) => `<button class="item ${i.done ? 'done' : ''}" data-item="${i.id}"><span class="check">${ICONS.check}</span><span class="item-t" dir="${dir(i.text)}">${esc(i.text)}</span></button>`).join('')
+      || `<div class="empty">${list === 'shopping' ? 'אין מה לקנות.' : 'הכול בוצע. יופי!'}</div>`}</div>
   </div>`;
 }
 
@@ -204,7 +205,7 @@ function renderToday() {
   $('#view-today').innerHTML = `<div class="today">
     ${renderClock()}${renderWeather()}${renderJoke()}
     <div class="main">${renderNextRow()}${renderLanes()}</div>
-    <div class="side">${renderList('shopping', 'Shopping')}${renderList('todo', 'To-do')}</div>
+    <div class="side">${renderList('shopping', 'קניות')}${renderList('todo', 'משימות')}</div>
   </div>`;
   fitDispatch();
 }
@@ -234,18 +235,18 @@ function nextLine() {
   if (!e) return '';
   const p = person(e.lane);
   const mins = Math.round((new Date(e.start) - now) / MIN);
-  const when = mins < 90 ? `in ${mins} min` : `${hm(new Date(e.start))} ${ampm(new Date(e.start))}`;
-  return `<button class="d-next" style="${colorVars(p)}" data-ev="${esc(e.id)}"><span class="d-dot"></span>Next: <b>${esc(e.title)}</b> · ${when}</button>`;
+  const when = mins < 90 ? `בעוד ${mins} דק׳` : clk(new Date(e.start));
+  return `<button class="d-next" style="${colorVars(p)}" data-ev="${esc(e.id)}"><span class="d-dot"></span>הבא: <b dir="${dir(e.title)}">${esc(e.title)}</b> · ${when}</button>`;
 }
 
 function renderDispatch() {
   const d = S.notes?.digest;
   const { sentences, todos } = dispatchParts(d.body);
   return `<div class="dispatch">
-    <div class="d-head"><div class="d-title">${md(d.title || 'Today')}</div>${nextLine()}</div>
+    <div class="d-head"><div class="d-title" dir="${dir(d.title || '')}">${md(d.title || 'היום')}</div>${nextLine()}</div>
     <div class="d-body">
-      ${sentences.length ? `<div class="d-text">${sentences.map((t) => `<p>${md(t)}</p>`).join('')}</div>` : ''}
-      ${todos.length ? `<ul class="d-todos">${todos.slice(0, 6).map((t) => `<li>${md(t)}</li>`).join('')}</ul>` : ''}
+      ${sentences.length ? `<div class="d-text">${sentences.map((t) => `<p dir="${dir(t)}">${md(t)}</p>`).join('')}</div>` : ''}
+      ${todos.length ? `<ul class="d-todos">${todos.slice(0, 6).map((t) => `<li dir="${dir(t)}">${md(t)}</li>`).join('')}</ul>` : ''}
     </div>
   </div>`;
 }
@@ -259,10 +260,10 @@ function renderWeek() {
     const wx = S.weather?.days.find((x) => x.date === key);
     const evs = S.events.filter((e) => onDay(e, key)).sort((a, b) => (b.allDay - a.allDay) || (a.start < b.start ? -1 : 1));
     return `<div class="day ${i === 0 ? 'is-today' : ''}">
-      <div class="day-head"><div><b>${i === 0 ? 'Today' : DOW[d.getDay()].slice(0, 3)}</b><span class="serif">${d.getDate()}</span></div>
-      ${wx ? `<div class="day-wx">${ICONS[wx.icon]}<b class="num">${wx.hi}°</b> <span class="num">${wx.lo}°</span></div>` : ''}</div>
-      <div class="day-list">${evs.slice(0, 11).map((e) => evHtml(e, i === 0 ? now : new Date(0))).join('') || '<div class="lane-empty">Open day.</div>'}
-      ${evs.length > 11 ? `<div class="lane-more">+${evs.length - 11} more</div>` : ''}</div>
+      <div class="day-head"><div><b>${i === 0 ? 'היום' : DOW[d.getDay()]}</b><span class="serif">${d.getDate()}</span></div>
+      ${wx ? `<div class="day-wx">${ICONS[wx.icon]}${ltr(`<b class="num">${wx.hi}°</b> <span class="num">${wx.lo}°</span>`)}</div>` : ''}</div>
+      <div class="day-list">${evs.slice(0, 11).map((e) => evHtml(e, i === 0 ? now : new Date(0))).join('') || '<div class="lane-empty">יום פנוי.</div>'}
+      ${evs.length > 11 ? `<div class="lane-more">ועוד ${evs.length - 11}</div>` : ''}</div>
     </div>`;
   }).join('')}</div>`;
 }
@@ -310,7 +311,7 @@ async function showNextPhoto() {
   const el = $('#view-photos');
   const photos = S?.photos || [];
   if (!photos.length) {
-    el.innerHTML = `<div class="photo-empty">Add photos to your shared Google Photos album and they’ll show up here.</div>`;
+    el.innerHTML = `<div class="photo-empty">הוסיפו תמונות לאלבום המשותף ב־Google Photos והן יופיעו כאן.</div>`;
     return;
   }
   const first = dealFirst(photos);
@@ -342,13 +343,13 @@ function renderPhotoHud(p) {
   if (p?.taken) {
     const t = new Date(p.taken);
     const yrs = now.getFullYear() - t.getFullYear();
-    when = yrs > 0 && t.getMonth() === now.getMonth() && t.getDate() === now.getDate() ? `${yrs} year${yrs > 1 ? 's' : ''} ago today` : `${MON[t.getMonth()]} ${t.getFullYear()}`;
+    when = yrs > 0 && t.getMonth() === now.getMonth() && t.getDate() === now.getDate() ? yearsAgo(yrs) : `${MON[t.getMonth()]} ${t.getFullYear()}`;
   }
   const hud = document.createElement('div');
   hud.className = 'photo-hud';
   hud.innerHTML = `<div><div class="t num">${clk(now)}</div>
-    <div class="serif">${next ? `Next: ${esc(next.title)} at ${hm(new Date(next.start))}` : `${DOW[now.getDay()]}, ${MON[now.getMonth()]} ${now.getDate()}`}</div></div>
-    <div class="r">${S.weather ? `<b class="num">${S.weather.now.t}°</b>${esc(S.weather.now.text)}` : ''}${when ? `<div style="opacity:.75;font-size:22px;margin-top:8px">${when}</div>` : ''}</div>`;
+    <div class="serif">${next ? `הבא: ${inline(next.title)} בשעה ${clk(new Date(next.start))}` : `${dayName(now)}, ${dateName(now)}`}</div></div>
+    <div class="r">${S.weather ? `<b class="num">${ltr(`${S.weather.now.t}°`)}</b>${esc(S.weather.now.text)}` : ''}${when ? `<div style="opacity:.75;font-size:22px;margin-top:8px">${when}</div>` : ''}</div>`;
   el.append(hud);
 }
 
@@ -366,7 +367,7 @@ function renderNight() {
   const tmrwKey = dayKey(now.getHours() < 12 ? now : addDays(now, 1));
   const first = S?.events.find((e) => !e.allDay && dayKey(new Date(e.start)) === tmrwKey && new Date(e.start) > now);
   el.innerHTML = `<div class="t num">${clk(now)}</div>
-    <div class="serif">${first ? `First up: ${esc(first.title)} at ${hm(new Date(first.start))} ${ampm(new Date(first.start))}` : `Goodnight, ${esc(S.household || 'everyone')}.`}</div>`;
+    <div class="serif">${first ? `ראשון מחר: ${inline(first.title)} בשעה ${clk(new Date(first.start))}` : `לילה טוב, ${inline(S.household || 'כולם')}.`}</div>`;
 }
 
 // ── navigation + render ─────────────────────────────────
@@ -403,9 +404,9 @@ function openAdd(list) {
   const sheet = $('#sheet');
   const usuals = list === 'shopping' ? S.usuals : (S.chores || []);
   sheet.innerHTML = `<div class="sheet-card">
-    <h2>${list === 'shopping' ? 'Add to shopping' : 'Add a to-do'}</h2>
-    <form class="sheet-row"><input id="addText" autocomplete="off" placeholder="${list === 'shopping' ? 'e.g. oat milk' : 'e.g. call the plumber'}"><button class="btn">Add</button><button type="button" class="btn btn--ghost" data-close>Done</button></form>
-    <div class="label" style="margin-bottom:12px">Quick add</div>
+    <h2>${list === 'shopping' ? 'הוספה לקניות' : 'הוספת משימה'}</h2>
+    <form class="sheet-row"><input id="addText" autocomplete="off" placeholder="${list === 'shopping' ? 'למשל: חלב שיבולת שועל' : 'למשל: להתקשר לאינסטלטור'}"><button class="btn">הוספה</button><button type="button" class="btn btn--ghost" data-close>סיום</button></form>
+    <div class="label" style="margin-bottom:12px">הוספה מהירה</div>
     <div class="chips">${usuals.map((u) => `<button class="chip" data-chip="${esc(u)}">${esc(u)}</button>`).join('')}</div>
   </div>`;
   sheet.classList.add('is-on');
@@ -419,7 +420,7 @@ function openAdd(list) {
     const input = $('#addText');
     if (!input.value.trim()) return;
     await add(input.value);
-    toast(`Added ${input.value.trim()}`);
+    toast(`נוסף: ${input.value.trim()}`);
     input.value = '';
   };
   sheet.querySelectorAll('[data-chip]').forEach((b) => { b.onclick = async () => { b.classList.add('added'); await add(b.dataset.chip); }; });
@@ -432,15 +433,15 @@ function openEvent(id) {
   if (!e) return;
   const p = person(e.lane);
   const s = new Date(e.start);
-  const when = e.allDay ? `All day${thru(e)}` : `${DOW[s.getDay()]} · ${timeRange(e)}`;
+  const when = e.allDay ? `כל היום${thru(e)}` : `${dayName(s)} · ${timeRange(e)}`;
   const sheet = $('#sheet');
   sheet.innerHTML = `<div class="sheet-card sheet-ev" style="${colorVars(p)};border-top:10px solid var(--c)">
-    <div class="label">${esc(p.name)}${e.kind === 'work' ? ' · work' : ''}</div>
-    <h2>${esc(e.title)}</h2>
-    <div class="meta">${when}${e.loc ? `<br>${esc(e.loc)}` : ''}</div>
-    <div class="label" style="margin:26px 0 12px">Show in</div>
+    <div class="label">${esc(p.name)}${e.kind === 'work' ? ' · עבודה' : ''}</div>
+    <h2 dir="${dir(e.title)}">${esc(e.title)}</h2>
+    <div class="meta">${when}${e.loc ? `<br>${inline(e.loc)}` : ''}</div>
+    <div class="label" style="margin:26px 0 12px">להציג אצל</div>
     <div class="chips lane-pick">${S.people.map((x) => `<button class="chip ${x.id === e.lane ? 'on' : ''}" style="${colorVars(x)}" data-lane="${x.id}">${esc(x.name)}</button>`).join('')}
-      <button class="chip chip--auto" data-lane="auto">Auto</button></div>
+      <button class="chip chip--auto" data-lane="auto">אוטומטי</button></div>
   </div>`;
   sheet.classList.add('is-on');
   sheet.onclick = async (ev) => {
@@ -449,8 +450,8 @@ function openEvent(id) {
     sheet.querySelectorAll('[data-lane]').forEach((c) => c.classList.toggle('on', c === b));
     try {
       S = await api('lane', { method: 'POST', body: { uid: e.uid, lane: b.dataset.lane, title: e.title } });
-      toast(b.dataset.lane === 'auto' ? 'Back to automatic' : `Moved to ${person(b.dataset.lane).name}`);
-    } catch { toast('Couldn’t save that'); }
+      toast(b.dataset.lane === 'auto' ? 'חזרה לשיבוץ אוטומטי' : `הועבר אל: ${person(b.dataset.lane).name}`);
+    } catch { toast('לא הצלחנו לשמור'); }
     closeSheet();
     render();
   };
@@ -486,7 +487,7 @@ document.addEventListener('click', async (ev) => {
     const item = S.items.find((i) => i.id === t.dataset.item);
     item.done = !item.done;
     t.classList.toggle('done', item.done);
-    try { S.items = (await api('items/toggle', { method: 'POST', body: { id: item.id } })).items; } catch { toast('Couldn’t save that'); }
+    try { S.items = (await api('items/toggle', { method: 'POST', body: { id: item.id } })).items; } catch { toast('לא הצלחנו לשמור'); }
     setTimeout(() => view === 'today' && renderToday(), 500);
     return;
   }
@@ -495,13 +496,13 @@ document.addEventListener('click', async (ev) => {
     const n = S.items.filter((i) => i.list === list && i.done).length;
     S.items = S.items.filter((i) => !(i.list === list && i.done));
     renderToday();
-    try { S.items = (await api('items/clear', { method: 'POST', body: { list } })).items; toast(`Cleared ${n}`); } catch { toast('Couldn’t clear'); }
+    try { S.items = (await api('items/clear', { method: 'POST', body: { list } })).items; toast(`נוקו: ${n}`); } catch { toast('לא הצלחנו לנקות'); }
     if (view === 'today') renderToday();
     return;
   }
   if (t.id === 'sync') {
     t.classList.add('spin');
-    try { S = await api('refresh', { method: 'POST' }); render(); toast('Up to date'); } catch { toast('Couldn’t refresh'); }
+    try { S = await api('refresh', { method: 'POST' }); render(); toast('הכול מעודכן'); } catch { toast('לא הצלחנו לרענן'); }
     t.classList.remove('spin');
   }
 });

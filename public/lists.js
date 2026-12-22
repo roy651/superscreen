@@ -1,4 +1,4 @@
-import { api, token, esc } from './shared.js';
+import { api, token, esc, dir } from './shared.js';
 
 const $ = (s) => document.querySelector(s);
 let list = 'shopping';
@@ -7,15 +7,15 @@ let items = [];
 function render() {
   const mine = items.filter((i) => i.list === list);
   $('#items').innerHTML = mine.map((i) => `<li class="${i.done ? 'done' : ''}" data-id="${i.id}">
-    <button class="check" data-toggle aria-label="Check">${i.done ? '✓' : ''}</button>
-    <span class="t">${esc(i.text)}</span><button class="del" data-del aria-label="Delete">×</button></li>`).join('')
-    || `<li class="empty">${list === 'shopping' ? 'Nothing to buy.' : 'All done.'}</li>`;
-  $('#text').placeholder = list === 'shopping' ? 'Add to shopping' : 'Add a to-do';
+    <button class="check" data-toggle aria-label="סימון">${i.done ? '✓' : ''}</button>
+    <span class="t" dir="${dir(i.text)}">${esc(i.text)}</span><button class="del" data-del aria-label="מחיקה">×</button></li>`).join('')
+    || `<li class="empty">${list === 'shopping' ? 'אין מה לקנות.' : 'הכול בוצע.'}</li>`;
+  $('#text').placeholder = list === 'shopping' ? 'הוספה לקניות' : 'הוספת משימה';
 }
 
 async function load() {
   try { ({ items } = await api('items')); render(); $('#msg').textContent = ''; }
-  catch (err) { $('#msg').textContent = err.status === 401 ? 'Open this page with its ?k= link once to connect it.' : 'Offline. Retrying…'; }
+  catch (err) { $('#msg').textContent = err.status === 401 ? 'כדי להתחבר, פתחו את הדף פעם אחת עם הקישור המלא שכולל את המפתח.' : 'אין חיבור. מנסים שוב…'; }
 }
 
 document.querySelectorAll('nav button').forEach((b) => {

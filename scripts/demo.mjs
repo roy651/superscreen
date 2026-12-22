@@ -26,23 +26,23 @@ const allDay = (person, title, day, days = 1) => ({
   start: ymd(at(day, 0)), end: ymd(at(day + days, 0)),
 });
 const byCal = { demo: [
-  ev(a, 'work', 'Team standup', 0, 9, 30, 30), ev(a, 'work', 'Planning review', 0, 13, 0, 60),
-  ev(a, 'personal', 'Dentist', 0, 16, 0, 45, '12 Main St'),
-  ev(b, 'personal', 'Run club', 0, 7, 0, 60), ev(b, 'work', 'Client call', 0, 11, 0, 60),
-  ev(b, 'personal', 'Preschool pick-up', 0, 15, 0, 30), ev(b, 'personal', 'Swim lesson', 0, 17, 0, 45, 'Rec center'),
-  ev(a, 'personal', 'Dinner with the neighbors', 0, 18, 30, 120), ev(b, 'personal', 'Dinner with the neighbors', 0, 18, 30, 120),
-  allDay(b, 'Pajama day at school', 1), ev(a, 'personal', 'Soccer practice', 2, 10, 0, 60),
-  ev(b, 'work', 'Offsite', 3, 9, 0, 480), allDay(a, 'Grandma visiting', 4, 3), ev(a, 'personal', 'Farmers market', 5, 9, 0, 90),
+  ev(a, 'work', 'סטנדאפ צוות', 0, 9, 30, 30), ev(a, 'work', 'סקירת תכנון', 0, 13, 0, 60),
+  ev(a, 'personal', 'רופא שיניים', 0, 16, 0, 45, 'רחוב הרצל 12'),
+  ev(b, 'personal', 'קבוצת ריצה', 0, 7, 0, 60), ev(b, 'work', 'שיחה עם לקוח', 0, 11, 0, 60),
+  ev(b, 'personal', 'איסוף מהגן', 0, 15, 0, 30), ev(b, 'personal', 'שיעור שחייה', 0, 17, 0, 45, 'המרכז הקהילתי'),
+  ev(a, 'personal', 'ארוחת ערב עם השכנים', 0, 18, 30, 120), ev(b, 'personal', 'ארוחת ערב עם השכנים', 0, 18, 30, 120),
+  allDay(b, 'יום פיג׳מות בגן', 1), ev(a, 'personal', 'חוג כדורגל', 2, 10, 0, 60),
+  ev(b, 'work', 'יום גיבוש', 3, 9, 0, 480), allDay(a, 'סבתא מתארחת', 4, 3), ev(a, 'personal', 'שוק איכרים', 5, 9, 0, 90),
 ] };
 let lanes = {};
 let items = [
-  ...['Milk', 'Eggs', 'Bananas', 'Coffee', 'Dish soap', 'Birthday candles'].map((text, i) => ({ list: 'shopping', text, done: i === 3 })),
-  ...['Book flights', 'Return library books', 'Schedule oil change'].map((text) => ({ list: 'todo', text, done: false })),
+  ...['חלב', 'ביצים', 'בננות', 'קפה', 'סבון כלים', 'נרות יום הולדת'].map((text, i) => ({ list: 'shopping', text, done: i === 3 })),
+  ...['להזמין טיסות', 'להחזיר ספרים לספרייה', 'לקבוע טיפול לרכב'].map((text) => ({ list: 'todo', text, done: false })),
 ].map((i) => ({ id: randomUUID(), created_at: new Date().toISOString(), done_at: null, ...i }));
-let notes = { digest: null, reminders: [{ id: 1, title: 'Library books due Friday', body: 'Three in the bin by the door.', who: '', urgent: false, created_at: new Date().toISOString() }] };
+let notes = { digest: null, reminders: [{ id: 1, title: 'להחזיר ספרים לספרייה עד שישי', body: 'שלושה ספרים בסלסלה ליד הדלת.', who: '', urgent: false, created_at: new Date().toISOString() }] };
 if (process.argv.includes('--digest')) {
-  notes.digest = { id: 2, created_at: new Date().toISOString(), title: 'A full afternoon, a slow evening',
-    body: `${cfg.PEOPLE[0].name} has standup, then a planning review after lunch and the dentist at 4.\n${cfg.PEOPLE[1].name} has pick-up at 3 and swim at 5.\nDinner with the neighbors at 6:30.\n- **Pack swim bag**\n- Buy birthday candles` };
+  notes.digest = { id: 2, created_at: new Date().toISOString(), title: 'צהריים עמוסים, ערב רגוע',
+    body: `${cfg.PEOPLE[0].name} – סטנדאפ בבוקר, סקירת תכנון אחרי הצהריים ורופא שיניים ב־16:00.\n${cfg.PEOPLE[1].name} – איסוף מהגן ב־15:00 ושחייה ב־17:00.\nארוחת ערב עם השכנים ב־18:30.\n- **לארוז תיק שחייה**\n- לקנות נרות יום הולדת` };
 }
 // Picsum serves free sample photos.
 const photos = Array.from({ length: 12 }, (_, i) => {
@@ -53,9 +53,9 @@ const photos = Array.from({ length: 12 }, (_, i) => {
 // Sample weather by default (so screenshots look the same any time of day); --live-weather uses HOME's real forecast.
 const icons = ['sun', 'sun', 'partly', 'partly', 'cloud', 'rain', 'sun'];
 let weather = {
-  now: { t: 64, feels: 63, icon: 'sun', text: 'Clear' }, hi: 71, lo: 52, advice: 'Big swing today. Layers.',
-  hours: ['Now', '11a', '12p', '1p', '2p', '3p', '4p', '5p'].map((label, i) => ({ label, t: 64 + Math.min(i, 4) * 2 - Math.max(0, i - 5), pop: 0, icon: i < 4 ? 'sun' : 'partly', text: '' })),
-  days: Array.from({ length: 7 }, (_, i) => ({ date: ymd(at(i, 0)), hi: 71 - (i % 3) * 3, lo: 52 - (i % 2) * 2, pop: icons[i] === 'rain' ? 70 : 0, icon: icons[i], text: '' })),
+  now: { t: 18, feels: 17, icon: 'sun', text: 'בהיר' }, hi: 22, lo: 11, advice: 'הפרשי טמפרטורה גדולים היום. כדאי להתלבש בשכבות.',
+  hours: ['עכשיו', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'].map((label, i) => ({ label, t: 18 + Math.min(i, 4) - Math.max(0, i - 5), pop: 0, icon: i < 4 ? 'sun' : 'partly', text: '' })),
+  days: Array.from({ length: 7 }, (_, i) => ({ date: ymd(at(i, 0)), hi: 22 - (i % 3) * 2, lo: 11 - (i % 2), pop: icons[i] === 'rain' ? 70 : 0, icon: icons[i], text: '' })),
 };
 if (process.argv.includes('--live-weather')) {
   try { weather = await loadWeather(); } catch { console.log('(offline: using sample weather)'); }
@@ -65,9 +65,9 @@ const state = () => ({
   version: 'dev', today: todayInTz(), tz: cfg.TZ, place: cfg.HOME.name, household: cfg.HOUSEHOLD,
   people: cfg.PEOPLE, family: cfg.FAMILY, events: laneEvents(byCal, lanes),
   calendars: { configured: 1, errors: [] }, weather, items, usuals: cfg.USUALS, chores: cfg.CHORES,
-  joke: { setup: 'What do you call a dinosaur that is sleeping?', punchline: 'A dino-snore!', emoji: '🦕' },
+  joke: { setup: 'איך קוראים לדינוזאור שישן חזק?', punchline: 'נוחרוזאור!', emoji: '🦕' },
   countdowns: cfg.COUNTDOWNS.filter((c) => c.date >= todayInTz()), photos, notes,
-  birthdays: [{ name: 'Grandpa', date: ymd(at(3, 0)), in: 3, turns: null }],
+  birthdays: [{ name: 'סבא', date: ymd(at(3, 0)), in: 3, turns: null }],
 });
 
 // ── server ─────────────────────────────────────────────────

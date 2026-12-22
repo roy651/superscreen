@@ -1,115 +1,133 @@
-# Superscreen
+<div dir="rtl">
 
-Turn a cheap digital photo frame (or any spare tablet or screen) into a family command center for the kitchen wall: everyone's calendar, shared shopping and to-do lists, the weather, a photo slideshow, a joke of the day, and a daily briefing written by your AI assistant.
+# Superscreen בעברית
 
-![The Today screen, with a made-up family](docs/images/today.png)
+**הגרסה העברית של [Superscreen](https://github.com/machinegods/superscreen):** ממשק בעברית, פריסה מימין לשמאל, שעון 24 שעות ובדיחות שנכתבו בעברית.
 
-Made by Kevin Roose for his family's kitchen, and shared for listeners of [Machine Gods](https://machinegods.fm), where he talks about building it.
+הפכו מסגרת תמונות דיגיטלית זולה (או כל טאבלט או מסך פנוי) למרכז הבקרה של המשפחה על קיר המטבח: היומנים של כולם, רשימות קניות ומשימות משותפות, מזג האוויר, מצגת תמונות, בדיחה יומית ותקציר יומי שכותב עוזר ה־AI שלכם.
 
-It's a small web app with no build step: plain HTML, CSS and JavaScript on the front end, and a single serverless function on the back end. It runs free on [Vercel](https://vercel.com) with a free [Neon](https://neon.tech) Postgres database. It's built to be forked and changed. The best way to make it yours is to open it in an AI coding tool like [Claude Code](https://claude.com/claude-code) and describe what you want.
+![מסך ״היום״, עם משפחה בדויה](docs/images/today.png)
 
-## What it does
+את Superscreen יצר Kevin Roose למטבח של משפחתו, ושיתף עם המאזינים של [Machine Gods](https://machinegods.fm), שם הוא מספר איך בנה אותו.
 
-- **Today:** a big clock, the weather with a plain-English tip ("Rain around 3 PM. Bring a rain jacket."), what's next, and one column per person showing today's events. Events on two people's calendars go in a shared Family lane. Work meetings fold into a single 💼 row so they don't crowd out home life.
-- **Kid lane:** kids rarely have their own calendar, so events that mention school, swim lessons, playdates and so on move to the kid's column automatically. You set the words.
-- **Tap to fix:** tap any event to move it to someone else's column. The screen remembers.
-- **Week:** seven days at a glance, with the forecast.
-- **Lists:** shopping and to-do lists you can tap off on the wall, plus a phone page (`/lists`) for adding things from the store. You can use the built-in database or sync with [Todoist](https://todoist.com).
-- **Photos:** after three idle minutes, the screen becomes a slideshow from a shared Google Photos album. Portraits are paired side by side, and "on this day" photos come up more often.
-- **AI inbox:** your assistant (ChatGPT, Claude, a script, anything that can send a web request) can post a daily digest and reminders to the screen. See [docs/ai-inbox.md](docs/ai-inbox.md).
-- **Birthdays and countdowns:** "🎂 Grandpa in 3 days" and "✈️ Beach trip in 12 days" under the date, plus a reminder card on the day.
-- **Joke of the day:** a kid-friendly joke, with the punchline behind a tap. It comes from a built-in list of 100, or is freshly written by Claude if you add an Anthropic API key.
-- **Night mode:** from 9:30 PM to 6 AM, the screen dims to a clock and tomorrow's first event.
-- **Updates itself:** when you deploy a change, the screen on the wall reloads within two minutes.
+זו אפליקציית ווב קטנה בלי שלב בנייה: HTML,‏ CSS ו־JavaScript פשוטים בצד הלקוח, ופונקציית שרת אחת. היא רצה בחינם ב־[Vercel](https://vercel.com) עם מסד נתונים חינמי של [Neon](https://neon.tech). היא נבנתה כדי שישכפלו וישנו אותה. הדרך הטובה ביותר להתאים אותה אליכם היא לפתוח אותה בכלי תכנות מבוסס AI כמו [Claude Code](https://claude.com/claude-code) ולתאר מה אתם רוצים.
 
-## Try it in 1 minute (no accounts needed)
+## מה יש בה
 
-You need [Node.js](https://nodejs.org) 20 or newer.
+- **היום:** שעון גדול, מזג האוויר עם טיפ בשפה פשוטה (״צפוי גשם בסביבות 15:00. כדאי לקחת מעיל גשם.״), מה הדבר הבא, ועמודה לכל אחד ואחת עם האירועים של היום. אירוע שמופיע ביומנים של שני אנשים עובר למסלול משפחתי משותף. פגישות עבודה מתקפלות לשורת 💼 אחת כדי שלא יאפילו על החיים בבית.
+- **מסלול לילדים:** לילדים בדרך כלל אין יומן משלהם, ולכן אירועים שמזכירים גן, חוג, שיעור שחייה וכדומה עוברים אוטומטית לעמודה שלהם. אתם קובעים את המילים. הכללים מזהים גם עברית (כולל אותיות שימוש, כמו ״לקייטנה״) וגם אנגלית.
+- **תיקון בהקשה:** הקישו על אירוע כדי להעביר אותו לעמודה אחרת. המסך זוכר.
+- **השבוע:** שבעה ימים במבט אחד, עם התחזית.
+- **רשימות:** קניות ומשימות שמסמנים ישירות על הקיר, ודף לטלפון (`/lists`) להוספה מהסופר. אפשר להשתמש במסד הנתונים המובנה או לסנכרן עם [Todoist](https://todoist.com).
+- **תמונות:** אחרי שלוש דקות בלי מגע, המסך הופך למצגת מאלבום משותף ב־Google Photos. תמונות לאורך מוצגות בזוגות, ותמונות מ״היום לפני שנה״ מופיעות לעיתים קרובות יותר.
+- **תיבת הודעות ל־AI:** העוזר שלכם (ChatGPT,‏ Claude, סקריפט, כל מה שיודע לשלוח בקשת רשת) יכול לפרסם על המסך תקציר יומי ותזכורות. ראו [docs/ai-inbox.md](docs/ai-inbox.md).
+- **ימי הולדת וספירה לאחור:** ״🎂 סבא בעוד 3 ימים״ ו״✈️ חופשה בים בעוד 12 יום״ מתחת לתאריך, וכרטיס תזכורת ביום עצמו.
+- **הבדיחה היומית:** בדיחה שמתאימה לילדים, עם תשובה שמתגלה בהקשה. היא מגיעה מרשימה מובנית של 78 בדיחות בעברית, או נכתבת במיוחד על ידי Claude אם מוסיפים מפתח API של Anthropic.
+- **מצב לילה:** בין 21:30 ל־6:00 המסך מתעמעם לשעון ולאירוע הראשון של מחר.
+- **מתעדכן לבד:** כשמעלים שינוי, המסך שעל הקיר נטען מחדש בתוך שתי דקות.
+
+## לנסות בדקה אחת (בלי חשבונות)
+
+צריך [Node.js](https://nodejs.org) בגרסה 20 ומעלה.
+
+</div>
 
 ```sh
-git clone https://github.com/machinegods/superscreen.git
+git clone https://github.com/roy651/superscreen.git
 cd superscreen
 npm install
 npm run demo
 ```
 
-Open <http://localhost:4180/?k=demo> in a browser. It shows a made-up family with sample data, and everything is tappable. Add `--digest` (`npm run demo -- --digest`) to see the AI briefing card, or `&at=08:30` on the URL to pretend it's another time of day.
+<div dir="rtl">
 
-## Set it up for real
+פתחו בדפדפן את <http://localhost:4180/?k=demo>. תופיע משפחה בדויה עם נתונים לדוגמה, והכול ניתן להקשה. הוסיפו `--digest` (כלומר `npm run demo -- --digest`) כדי לראות את כרטיס התקציר של ה־AI, או `&at=08:30` לכתובת כדי להעמיד פנים שזו שעה אחרת ביום.
 
-### 1. Make it yours
+## התקנה אמיתית
 
-Edit [`lib/config.js`](lib/config.js): your household's name, time zone, location, the people and their colours, which calendars belong to whom, your kid's name and activities, and your usual groceries. It's the only file you should need to touch. Run `npm run demo` again to check your changes, and `npm test` to check the calendar rules.
+### 1. להתאים אליכם
 
-### 2. Deploy to Vercel with a Neon database
+ערכו את [`lib/config.js`](lib/config.js): שם משק הבית, אזור הזמן, המיקום, האנשים והצבעים שלהם, איזה יומן שייך למי, השם והפעילויות של הילדים, והקניות הקבועות. ברירת המחדל היא תל אביב, שעון ישראל ומעלות צלזיוס. זה הקובץ היחיד שאמורים לגעת בו. הריצו שוב `npm run demo` כדי לבדוק את השינויים, ו־`npm test` כדי לבדוק את כללי היומן.
 
-1. Push your copy to GitHub, then [import it into Vercel](https://vercel.com/new). There's no build step, so leave the framework set to "Other".
-2. In the Vercel project, open **Storage → Create Database → Neon** (free plan). This sets `DATABASE_URL` for you. The tables create themselves on first use.
-3. Make up a long random access key (for example, run `openssl rand -hex 24`) and add it as the `FRAME_TOKEN` environment variable.
-4. Add the rest of the settings you want from [`.env.example`](.env.example). Calendar feeds go in the variables named in `lib/config.js`.
-5. Redeploy, then open `https://your-project.vercel.app/?k=YOUR_FRAME_TOKEN`. The key is saved on that device, and the `?k=` part disappears from the address bar.
+### 2. להעלות ל־Vercel עם מסד נתונים של Neon
 
-The phone lists page is at `/lists?k=YOUR_FRAME_TOKEN`. Open it once on each phone and add it to the home screen.
+1. העלו את העותק שלכם ל־GitHub, ואז [ייבאו אותו ל־Vercel](https://vercel.com/new). אין שלב בנייה, אז השאירו את ה־framework על ״Other״.
+2. בפרויקט ב־Vercel פתחו **Storage → Create Database → Neon** (התוכנית החינמית). זה מגדיר עבורכם את `DATABASE_URL`. הטבלאות נוצרות לבד בשימוש הראשון.
+3. המציאו מפתח גישה אקראי וארוך (למשל, הריצו `openssl rand -hex 24`) והוסיפו אותו כמשתנה הסביבה `FRAME_TOKEN`.
+4. הוסיפו מתוך [`.env.example`](.env.example) את שאר ההגדרות שתרצו. כתובות היומנים נכנסות למשתנים ששמותיהם מופיעים ב־`lib/config.js`.
+5. פרסמו מחדש (Redeploy), ואז פתחו את `https://your-project.vercel.app/?k=YOUR_FRAME_TOKEN`. המפתח נשמר במכשיר, והחלק `?k=` נעלם משורת הכתובת.
 
-> **The access key protects your family's data.** Anyone with the full link can see your calendar and lists, so share it only with your household. To revoke access, change `FRAME_TOKEN` and redeploy.
+דף הרשימות לטלפון נמצא ב־`/lists?k=YOUR_FRAME_TOKEN`. פתחו אותו פעם אחת בכל טלפון והוסיפו אותו למסך הבית.
 
-### 3. Connect your stuff
+> **מפתח הגישה מגן על המידע של המשפחה.** כל מי שיש לו את הקישור המלא יכול לראות את היומן והרשימות, אז שתפו אותו רק עם בני הבית. כדי לבטל גישה, החליפו את `FRAME_TOKEN` ופרסמו מחדש.
 
-| What | How |
+### 3. לחבר את הדברים שלכם
+
+| מה | איך |
 |---|---|
-| **Google Calendar** | Calendar settings → pick a calendar → **Integrate calendar** → copy the **Secret address in iCal format**. Paste it into the matching env var (e.g. `CAL_ALEX_PERSONAL`). Any iCal feed works (iCloud, Outlook, etc.). |
-| **Photos** | Make a shared album in Google Photos, create a link, and put it in `ALBUM_URL`. Add photos from anyone's phone. (This reads the public share page; it's unofficial and could break if Google changes things. The last good list is kept if it does.) |
-| **Todoist** (optional) | Set `TODOIST_TOKEN` (Settings → Integrations → Developer), plus `TODOIST_SHOPPING_PROJECT` and `TODOIST_TODO_PROJECT` (the project id is in the project's URL). Without these, the lists live in your database. |
-| **Fresh jokes** (optional) | `ANTHROPIC_API_KEY` from the [Claude Console](https://console.anthropic.com). Costs a fraction of a cent a day. |
-| **AI inbox** (optional) | `INBOX_TOKEN`: a second random key that can only post notes. See [docs/ai-inbox.md](docs/ai-inbox.md). |
-| **Birthdays** | Load them once with `curl` (below), or ask your AI assistant to do it. |
+| **Google Calendar** | הגדרות היומן ← בחירת יומן ← **שילוב היומן** ← העתקת **הכתובת הסודית בפורמט iCal**. הדביקו אותה במשתנה הסביבה המתאים (למשל `CAL_ALEX_PERSONAL`). כל כתובת iCal מתאימה (iCloud,‏ Outlook וכו׳). |
+| **תמונות** | צרו אלבום משותף ב־Google Photos, צרו קישור, ושימו אותו ב־`ALBUM_URL`. אפשר להוסיף תמונות מהטלפון של כל אחד. (זה קורא את דף השיתוף הציבורי; זו דרך לא רשמית שעלולה להישבר אם Google תשנה משהו. במקרה כזה נשמרת הרשימה התקינה האחרונה.) |
+| **Todoist** (לא חובה) | הגדירו `TODOIST_TOKEN` (ב־Settings → Integrations → Developer), וגם `TODOIST_SHOPPING_PROJECT` ו־`TODOIST_TODO_PROJECT` (מזהה הפרויקט מופיע בכתובת שלו). בלי אלה, הרשימות נשמרות במסד הנתונים שלכם. |
+| **בדיחות חדשות** (לא חובה) | `ANTHROPIC_API_KEY` מתוך [Claude Console](https://console.anthropic.com). עולה שבריר סנט ליום. |
+| **תיבת הודעות ל־AI** (לא חובה) | `INBOX_TOKEN`: מפתח אקראי שני שיכול רק לפרסם הודעות. ראו [docs/ai-inbox.md](docs/ai-inbox.md). |
+| **ימי הולדת** | טענו אותם פעם אחת עם `curl` (למטה), או בקשו מעוזר ה־AI שלכם. |
 
-Loading birthdays:
+טעינת ימי הולדת:
+
+</div>
 
 ```sh
 curl -X POST https://your-project.vercel.app/api/birthdays \
   -H "Authorization: Bearer $FRAME_TOKEN" -H "Content-Type: application/json" \
-  -d '{"birthdays":[{"name":"Grandpa","month":7,"day":12,"year":1950},{"name":"Aunt Jo","month":2,"day":29}]}'
+  -d '{"birthdays":[{"name":"סבא","month":7,"day":12,"year":1950},{"name":"דודה רותי","month":2,"day":29}]}'
 ```
 
-`GET` the same address to list them, or post `{"delete":"Aunt Jo"}` to remove one.
+<div dir="rtl">
 
-### 4. Put it on the wall
+בקשת `GET` לאותה כתובת מציגה את הרשימה, ושליחת `{"delete":"דודה רותי"}` מוחקת רשומה.
 
-The layout is designed for a 1920×1080 landscape touchscreen and scales to fit anything. Options, from easiest to hardest:
+### 4. לתלות על הקיר
 
-- **A spare tablet or old laptop** in a browser's kiosk or full-screen mode. Done.
-- **A hacked digital photo frame.** A $60–150 Frameo-style frame is the perfect size and price, but it takes some tinkering to replace its software. See [docs/hardware.md](docs/hardware.md).
+הפריסה תוכננה למסך מגע לרוחב ברזולוציית 1920×1080, ומתאימה את עצמה לכל גודל. האפשרויות, מהקלה לקשה:
 
-## How it's built
+- **טאבלט פנוי או מחשב נייד ישן** בדפדפן במצב קיוסק או מסך מלא. זהו.
+- **מסגרת תמונות דיגיטלית פרוצה.** מסגרת בסגנון Frameo ב־60–150 דולר היא בגודל ובמחיר המושלמים, אבל החלפת התוכנה שלה דורשת קצת התעסקות. ראו [docs/hardware.md](docs/hardware.md).
+
+## איך זה בנוי
+
+</div>
 
 ```
 api/index.js        the one serverless function: /api/state, lists, lanes, inbox, birthdays…
 lib/config.js       your household (edit this)
 lib/calendar.js     reads iCal feeds, sorts events into people's columns
-lib/weather.js      Open-Meteo forecast (free, no key) + the plain-English tip
+lib/weather.js      Open-Meteo forecast (free, no key) + the plain-Hebrew tip
 lib/lists.js        shopping/to-do, in Postgres or Todoist
 lib/photos.js       Google Photos shared album → image list
 lib/notes.js        AI inbox: digests and reminders
 lib/birthdays.js    birthdays → pills and reminder cards
-lib/joke.js         joke of the day (built-in list, or Claude)
+lib/joke.js         joke of the day (built-in Hebrew list, or Claude)
 lib/db.js           Neon Postgres + a small cache table
 public/             the screen (index.html, frame.js, frame.css) and phone pages (lists, inbox)
 scripts/demo.mjs    the offline demo server
 ```
 
-The screen asks the server for everything in one call (`/api/state`) every 15 minutes by day and hourly at night, and catches up whenever someone touches it. With Todoist, lists are also checked every 30 seconds (that doesn't touch the database). This keeps Neon's free database asleep most of the time. Calendars are cached for 10 minutes and weather for 15.
+<div dir="rtl">
 
-## Make it your own
+המסך מבקש מהשרת את הכול בקריאה אחת (`/api/state`) כל 15 דקות ביום ופעם בשעה בלילה, ומשלים פערים בכל פעם שנוגעים בו. עם Todoist, הרשימות נבדקות גם כל 30 שניות (זה לא נוגע במסד הנתונים). כך מסד הנתונים החינמי של Neon ישן רוב הזמן. היומנים נשמרים במטמון ל־10 דקות ומזג האוויר ל־15.
 
-The fun part is changing it. Some ideas people have built on top of setups like this: a chore chart with allowance, a "who's picking up?" toggle, bus or train times, a countdown to the weekend, sports scores, a meal plan. Open the folder in Claude Code (or your AI coding tool of choice) and ask. [`CLAUDE.md`](CLAUDE.md) gives the assistant a head start on how the project fits together.
+## להפוך את זה לשלכם
 
-## Credits
+החלק הכיפי הוא לשנות. כמה רעיונות שאנשים בנו על מערכות כאלה: טבלת מטלות עם דמי כיס, מתג ״מי אוסף היום?״, זמני אוטובוס או רכבת, ספירה לאחור לסוף השבוע, תוצאות ספורט, תפריט שבועי. פתחו את התיקייה ב־Claude Code (או בכלי ה־AI המועדף עליכם) ובקשו. הקובץ [`CLAUDE.md`](CLAUDE.md) נותן לעוזר נקודת פתיחה להבנת הפרויקט.
 
-- Built by Kevin Roose (with a lot of help from Claude Code). Hear the story on [Machine Gods](https://machinegods.fm).
-- The look (paper and ink, the Archivo and Instrument Serif type, one colour per person) and the kiosk app approach come from Wes Bos's [photo-frame-dashboard](https://github.com/wesbos/photo-frame-dashboard) (MIT), which is also the place to start for hacking a frame.
-- Weather from [Open-Meteo](https://open-meteo.com). Calendar parsing by [ical-expander](https://github.com/mifi/ical-expander).
+## קרדיטים
 
-## License
+- המקור נבנה על ידי Kevin Roose (עם הרבה עזרה מ־Claude Code): [machinegods/superscreen](https://github.com/machinegods/superscreen). הסיפור המלא ב־[Machine Gods](https://machinegods.fm).
+- העיצוב (נייר ודיו, הגופנים Archivo ו־Instrument Serif, צבע לכל אדם) והגישה לאפליקציית הקיוסק מגיעים מ־[photo-frame-dashboard](https://github.com/wesbos/photo-frame-dashboard) של Wes Bos (רישיון MIT), שהוא גם המקום להתחיל בו אם רוצים לפרוץ מסגרת. האותיות העבריות: Heebo ו־Frank Ruhl Libre.
+- מזג האוויר מ־[Open-Meteo](https://open-meteo.com). פענוח היומנים עם [ical-expander](https://github.com/mifi/ical-expander).
 
-MIT. See [LICENSE](LICENSE).
+## רישיון
+
+MIT. ראו [LICENSE](LICENSE).
+
+</div>

@@ -26,6 +26,11 @@ test('kid events go to the kid; work events never do', { skip: !KID }, () => {
   assert.equal(out.find((e) => e.kind === 'work').lane, a);
 });
 
+test('Hebrew kid events match with prefixes, and lookalikes do not', { skip: !KID }, () => {
+  for (const t of ['איסוף מהגן', 'לקייטנה עם סבתא', 'שיעור שחייה', 'יום פיג׳מות בגן', "ג'ימבורי", 'אסיפת הורים', 'תור לרופאת ילדים', 'מסיבת יום הולדת לנועם', `תור ל${KID.name}`]) assert.ok(isKidEvent(t), t);
+  for (const t of ['מגן דוד אדום', 'מסיבה ברמת גן', 'הסעה לרמת גן', 'מסיבה בגן אירועים', 'רופא שיניים', 'יום הולדת לסבא', 'מעונות סטודנטים']) assert.ok(!isKidEvent(t), t);
+});
+
 test('a tapped override wins', () => {
   const e = ev(a, 'Haircut');
   assert.equal(laneEvents({ x: [e] }, { [e.uid]: b })[0].lane, b);

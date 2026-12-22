@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>Superscreen inbox</title>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>תיבת ההודעות של Superscreen</title>
 <style>
   body { font: 18px/1.4 system-ui, sans-serif; max-width: 720px; margin: 0 auto; padding: 28px 18px; background: #F2EEE6; color: #111; }
   h1 { font-size: 30px; margin: 0 0 6px; } p { margin: 0 0 18px; color: #555; }
@@ -10,19 +10,19 @@
   button { margin-top: 20px; font: 700 18px system-ui; padding: 14px 28px; border: 0; border-radius: 10px; background: #111; color: #fff; }
 </style></head>
 <body>
-  <h1>Superscreen inbox</h1>
-  <p>Posts here appear on the family's kitchen display. Keep it family-focused and kitchen-appropriate.</p>
+  <h1>תיבת ההודעות של Superscreen</h1>
+  <p>מה שנשלח מכאן מופיע על המסך המשפחתי במטבח. כתבו דברים שקשורים למשפחה ומתאימים לכולם.</p>
   <form id="f" method="post">
-    <label for="kind">Type</label>
-    <select id="kind" name="kind"><option value="digest">Morning digest</option><option value="reminder">Reminder</option></select>
-    <label for="title">Title</label>
-    <input type="text" id="title" name="title" placeholder="e.g. Good morning! Here's Tuesday.">
-    <label for="text">Text</label>
-    <textarea id="text" name="text" placeholder="Headings end with a colon. Start bullet lines with - "></textarea>
-    <label for="who">For (optional: a person's name, or Family)</label>
+    <label for="kind">סוג</label>
+    <select id="kind" name="kind"><option value="digest">תקציר בוקר</option><option value="reminder">תזכורת</option></select>
+    <label for="title">כותרת</label>
+    <input type="text" id="title" name="title" placeholder="למשל: בוקר טוב! זה מה שמחכה לנו ביום שלישי.">
+    <label for="text">טקסט</label>
+    <textarea id="text" name="text" placeholder="שורת כותרת מסתיימת בנקודתיים. שורת משימה מתחילה במקף ורווח."></textarea>
+    <label for="who">עבור מי (לא חובה: שם של בן או בת משפחה)</label>
     <input type="text" id="who" name="who">
-    <label><input type="checkbox" name="urgent" value="1"> Urgent (reminders only)</label>
-    <button>Post to the frame</button>
+    <label><input type="checkbox" name="urgent" value="1"> דחוף (לתזכורות בלבד)</label>
+    <button>שליחה למסך</button>
   </form>
   <script>
     // The key comes in as ?k= and is posted along with the form.

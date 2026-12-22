@@ -29,6 +29,12 @@ export async function api(path, { method = 'GET', body } = {}) {
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// Titles come from calendars and people, in Hebrew or English. An all-English one has to be laid out left to
+// right, or a long title loses its beginning instead of its end.
+export const dir = (s) => (/[A-Za-z]/.test(s) && !/[\u0590-\u05FF]/.test(s) ? 'ltr' : 'rtl');
+export const inline = (s) => `<bdi dir="${dir(s)}">${esc(s)}</bdi>`;       // a title inside a Hebrew sentence
+export const ltr = (html) => `<bdi dir="ltr">${html}</bdi>`;               // times, ranges, temperatures
+
 const svg = (body) => `<svg viewBox="0 0 24 24">${body}</svg>`;
 export const ICONS = {
   sun: svg('<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
