@@ -110,7 +110,7 @@ function render() {
     <section><h2>גופנים</h2><div class="fonts">${V.fontPairs.map((p) => `<button class="font" data-key="fonts" data-value="${p.id}" aria-pressed="${V.fonts === p.id}">
       <span style="font-family:'${p.text}'">${esc(p.label)}<small dir="ltr" style="text-align:right">${p.display} + ${p.text}</small></span><b style="font-family:'${p.display}'">שלום 10:07</b></button>`).join('')}</div></section>
     <section><h2>Claude</h2>
-      ${secret('jokeKey', V.jokeKey, 'מפתח מחובר', `<p class="hint">עם מפתח API של Claude אפשר לדבר עם המסך, ולקבל בדיחות חדשות כל יום. יוצרים מפתח ב־<bdi dir="ltr">platform.claude.com</bdi> ומדביקים כאן. הוא נשמר מוצפן ולא מוצג שוב.</p>
+      ${secret('jokeKey', V.jokeKey, 'מפתח מחובר', `<p class="hint">עם מפתח API של Claude אפשר לדבר עם המסך, ולקבל בדיחות חדשות כל יום. יוצרים מפתח ב־<bdi dir="ltr">platform.claude.com</bdi>, בעמוד <bdi dir="ltr">API keys</bdi>, ומדביקים כאן. הוא נשמר מוצפן ולא מוצג שוב.</p>
       <form data-form="jokeKey"><input name="value" type="password" dir="ltr" required autocomplete="off" placeholder="sk-ant-…" aria-label="מפתח API של Claude"><button class="btn">חיבור</button><p class="error" role="alert"></p></form>`)}
       <h3>דיבור</h3><div class="chips">${chip('voiceReplies', '', 'להקריא תשובות בקול', V.voiceReplies)}</div>
       <p class="hint" style="margin-top:12px">כשמדברים עם המסך, מה שנאמר נשלח ל־Claude יחד עם האירועים, הרשימות ומזג האוויר.</p>

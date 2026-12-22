@@ -177,7 +177,7 @@ function renderLanes() {
   </div>`;
 }
 
-function renderList(list, title) {
+function renderList(list, title, full) {
   const items = S.items.filter((i) => i.list === list);
   const open = items.filter((i) => !i.done).length;
   const done = items.length - open;
@@ -185,9 +185,17 @@ function renderList(list, title) {
     <div class="card-head"><div class="label">${title}<span class="count">${open || ''}</span></div>
       <div class="card-acts">${done ? `<button class="clear-btn" data-clear="${list}">ניקוי ${done} ✓</button>` : ''}
       <button class="add-btn" data-add="${list}" aria-label="הוספה">${ICONS.plus}</button></div></div>
-    <div class="items ${list === 'shopping' ? 'items--two' : ''}">${items.map((i) => `<button class="item ${i.done ? 'done' : ''}" data-item="${i.id}"><span class="check">${ICONS.check}</span><span class="item-t" dir="${dir(i.text)}">${esc(i.text)}</span></button>`).join('')
+    <div class="items ${list === 'shopping' && !full ? 'items--two' : ''}">${items.map((i) => `<button class="item ${i.done ? 'done' : ''}" data-item="${i.id}"><span class="check">${ICONS.check}</span><span class="item-t" dir="${dir(i.text)}">${esc(i.text)}</span></button>${full ? `<button class="item-x" data-item-del="${i.id}" aria-label="מחיקה: ${esc(i.text)}">✕</button>` : ''}`).join('')
       || `<div class="empty">${list === 'shopping' ? 'אין מה לקנות.' : 'הכול בוצע. יופי!'}</div>`}</div>
   </div>`;
+}
+
+// Both lists, full height. They scroll, so a redraw keeps the place.
+function renderLists() {
+  const el = $('#view-lists');
+  const at = [...el.querySelectorAll('.items')].map((x) => x.scrollTop);
+  el.innerHTML = `<div class="lists">${renderList('shopping', 'קניות', true)}${renderList('todo', 'משימות', true)}</div>`;
+  el.querySelectorAll('.items').forEach((x, i) => { x.scrollTop = at[i] || 0; });
 }
 
 // One headline at a time. rotateNews() swaps it in place, so the rest of the screen isn't redrawn.
@@ -451,6 +459,7 @@ function render() {
   if (!S) return;
   if (view === 'today') renderToday();
   if (view === 'week') renderWeek();
+  if (view === 'lists') renderLists();
 
   if (view === 'photos' && (S.photos || []).length) renderPhotoHud(S.photos[photoIdx]);
   renderNight();
@@ -695,21 +704,27 @@ document.addEventListener('click', async (ev) => {
   if (t.dataset.voice !== undefined) return openVoice();
   if (t.dataset.newEvent !== undefined) return openNewEvent();
   if (t.dataset.ev) return openEvent(t.dataset.ev);
+  if (t.dataset.itemDel) {
+    S.items = S.items.filter((i) => i.id !== t.dataset.itemDel);
+    render();
+    try { S.items = (await api('items/delete', { method: 'POST', body: { id: t.dataset.itemDel } })).items; } catch { toast('לא הצלחנו למחוק'); loadState(); }
+    return render();
+  }
   if (t.dataset.item) {
     const item = S.items.find((i) => i.id === t.dataset.item);
     item.done = !item.done;
     t.classList.toggle('done', item.done);
     try { S.items = (await api('items/toggle', { method: 'POST', body: { id: item.id } })).items; } catch { toast('לא הצלחנו לשמור'); }
-    setTimeout(() => view === 'today' && renderToday(), 500);
+    setTimeout(render, 500);
     return;
   }
   if (t.dataset.clear) {
     const list = t.dataset.clear;
     const n = S.items.filter((i) => i.list === list && i.done).length;
     S.items = S.items.filter((i) => !(i.list === list && i.done));
-    renderToday();
+    render();
     try { S.items = (await api('items/clear', { method: 'POST', body: { list } })).items; toast(`נוקו: ${n}`); } catch { toast('לא הצלחנו לנקות'); }
-    if (view === 'today') renderToday();
+    render();
     return;
   }
   if (t.id === 'sync') {
@@ -749,7 +764,7 @@ async function loadItems() {
   if (!S || $('#sheet').classList.contains('is-on')) return;
   try {
     const { items } = await api('items');
-    if (JSON.stringify(items) !== JSON.stringify(S.items)) { S.items = items; if (view === 'today') renderToday(); }
+    if (JSON.stringify(items) !== JSON.stringify(S.items)) { S.items = items; render(); }
   } catch {}
 }
 
@@ -757,7 +772,7 @@ function tick() {
   checkAlerts();
   const idle = Date.now() - lastTouch;
   if (view === 'today' && S?.screensaverMinutes && idle > S.screensaverMinutes * MIN && (S?.photos || []).length && !isNight()) go('photos');
-  else if (view === 'week' && idle > IDLE_TO_TODAY) go('today');
+  else if ((view === 'week' || view === 'lists') && idle > IDLE_TO_TODAY) go('today');
   else if ($('#sheet').classList.contains('is-on') && idle > IDLE_TO_TODAY) closeSheet();
   else render();
 }
