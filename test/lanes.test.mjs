@@ -2,7 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { laneEvents } from '../lib/calendar.js';
-import { PEOPLE, FAMILY, KID, isKidEvent } from '../lib/config.js';
+import { PEOPLE, FAMILY } from '../lib/config.js';
+import { kidLane, peopleOf } from '../lib/people.js';
+
+const KID = PEOPLE.find((p) => p.kid);
+const isKidEvent = (text) => !!kidLane(text, PEOPLE);
 
 const [a, b] = PEOPLE.filter((p) => !p.kid && p.id !== FAMILY).map((p) => p.id);
 const ev = (person, title, kind = 'personal', start = '2027-01-05T17:00:00.000Z') =>
@@ -38,4 +42,20 @@ test('a tapped override wins', () => {
 
 test('event notes never reach the screen', () => {
   assert.equal('notes' in laneEvents({ x: [ev(a, 'Haircut')] })[0], false);
+});
+
+test('with several kids, the name decides', () => {
+  const people = peopleOf({ people: [{ id: 'mom', name: 'דנה', color: '#2D5BFF', kid: false }, { id: 'k1', name: 'נועם', color: '#FFB000', kid: true }, { id: 'k2', name: 'לי', color: '#E4007C', kid: true }] });
+  const lane = (title) => laneEvents({ x: [ev('mom', title)] }, {}, people)[0].lane;
+  assert.equal(lane('חוג ציור לנועם'), 'k1');
+  assert.equal(lane('לי רופאת ילדים'), 'k2');
+  assert.equal(lane('נועם ו לי אצל סבתא'), FAMILY);
+  assert.equal(lane('שיעור שחייה'), 'mom'); // could be either kid
+  assert.equal(lane('הטיפול שלי'), 'mom');
+});
+
+test('events and choices of someone who was removed move to Family', () => {
+  const people = peopleOf({ people: [{ id: 'mom', name: 'דנה', color: '#2D5BFF', kid: false }] });
+  assert.equal(laneEvents({ x: [ev('gone', 'פגישה')] }, {}, people)[0].lane, FAMILY);
+  assert.equal(laneEvents({ x: [ev('mom', 'פגישה')] }, { 'mom-פגישה': 'gone' }, people)[0].lane, 'mom');
 });

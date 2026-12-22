@@ -53,7 +53,7 @@ npm run demo
 
 #### דף ההגדרות
 
-חלק מההגדרות אפשר לשנות בלי לגעת בקוד: הקישו על **הגדרות** בתפריט של המסך, או פתחו את `/settings` בטלפון. יש שם נושאי חדשות של "הארץ", פידים נוספים של RSS, התראות לפני אירועים, אלבום התמונות ושומר המסך, גופנים ומפתח ה־API של Claude לבדיחות. מה שנבחר שם גובר על `lib/config.js`. המפתח וקישור האלבום נשמרים מוצפנים במסד הנתונים; אם תחליפו את `FRAME_TOKEN`, תצטרכו להזין אותם מחדש.
+חלק מההגדרות אפשר לשנות בלי לגעת בקוד: הקישו על **הגדרות** בתפריט של המסך, או פתחו את `/settings` בטלפון. יש שם בני המשפחה (שמות, צבעים ומי מהם ילד או ילדה), נושאי חדשות של "הארץ", פידים נוספים של RSS, התראות לפני אירועים, אלבום התמונות ושומר המסך, גופנים ומפתח ה־API של Claude לבדיחות. מה שנבחר שם גובר על `lib/config.js`. המפתח וקישור האלבום נשמרים מוצפנים במסד הנתונים; אם תחליפו את `FRAME_TOKEN`, תצטרכו להזין אותם מחדש.
 
 צליל ההתראה פועל רק אחרי שנגעו במסך פעם אחת מאז שהדף נטען, כי כך דפדפנים עובדים.
 
@@ -130,6 +130,7 @@ lib/photos.js       Google Photos shared album → image list
 lib/voice.js        the voice button: Claude turns speech into list changes, events and answers
 lib/news.js         rotating headlines from RSS feeds
 lib/settings.js     the settings page: defaults, saved choices, encrypted keys
+lib/people.js       the family members, and which kid an event belongs to
 lib/fonts.js        the font pairs
 lib/notes.js        AI inbox: digests and reminders
 lib/birthdays.js    birthdays → pills and reminder cards

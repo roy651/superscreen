@@ -159,7 +159,7 @@ function todayColumn(p, evs, now) {
   if (items.length > MAX) rows.push(`<button class="c-more" data-go="week">ועוד ${items.length - MAX}</button>`);
   const empty = p.kid ? 'זמן לשחק!' : evs.length ? 'סיימנו להיום.' : 'יום פנוי.';
   return `<div class="c-col" style="${colorVars(p)}">
-    <div class="c-head"><div class="avatar">${p.name[0]}</div><div class="c-name">${esc(p.name)}</div></div>
+    <div class="c-head"><div class="avatar">${esc([...p.name][0])}</div><div class="c-name">${esc(p.name)}</div></div>
     ${rows.join('') || `<div class="c-empty">${empty}</div>`}
   </div>`;
 }

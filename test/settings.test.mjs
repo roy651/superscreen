@@ -56,3 +56,23 @@ test('alert settings change one at a time', async () => {
 test('all the Haaretz topics are there', () => {
   assert.equal(Object.values(NEWS_SITES).filter((s) => s.group === 'הארץ').length, 14);
 });
+
+test('family members: add, change, remove', async () => {
+  const names = (s) => effective(s).people.map((p) => p.name);
+  let s = await change({ google: { accounts: [], calendars: [{ id: 'c', person: 'sam' }, { id: 'd', person: 'alex' }] } }, { person: { id: 'alex', name: ' דנה ' } }, checks);
+  assert.deepEqual(names(s), ['דנה', 'סם', 'מאיה', 'משפחה']);
+  s = await change(s, { addPerson: { name: 'יואב' } }, checks);
+  assert.deepEqual(names(s), ['דנה', 'סם', 'יואב', 'מאיה', 'משפחה']); // grown-ups first
+  const yoav = effective(s).people[2];
+  assert.match(yoav.rgb, /^\d+ \d+ \d+$/);
+  assert.equal(new Set(effective(s).people.map((p) => p.color)).size, 5);
+  s = await change(s, { person: { id: yoav.id, kid: true, color: '#FFB000' } }, checks);
+  assert.equal(effective(s).people.find((p) => p.id === yoav.id).ink, '#111111');
+  s = await change(s, { removePerson: 'sam' }, checks);
+  assert.deepEqual(s.google.calendars.map((c) => c.id), ['d']);
+  for (const bad of [{ addPerson: { name: '' } }, { addPerson: { name: 'דנה' } }, { addPerson: { name: 'משפחה' } }, { person: { id: 'nope', name: 'x' } }, { person: { id: 'alex', color: 'red' } }])
+    await assert.rejects(change(s, bad, checks), SettingsError);
+  for (const p of s.people.slice(1)) s = await change(s, { removePerson: p.id }, checks);
+  await assert.rejects(change(s, { removePerson: s.people[0].id }, checks), SettingsError);
+  assert.equal(effective(await change(s, { household: 'משפחת כהן' }, checks)).household, 'משפחת כהן');
+});

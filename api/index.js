@@ -13,7 +13,7 @@ import { understand } from '../lib/voice.js';
 import { postNote, activeNotes, dismissNote } from '../lib/notes.js';
 import { upcomingBirthdays, saveBirthdays, allBirthdays, deleteBirthday } from '../lib/birthdays.js';
 import { listItems, addItem, toggleItem, deleteItem, clearChecked, useTodoist } from '../lib/lists.js';
-import { PEOPLE, FAMILY, COUNTDOWNS, USUALS, CHORES, TZ, HOME, HOUSEHOLD } from '../lib/config.js';
+import { FAMILY, COUNTDOWNS, USUALS, CHORES, TZ, HOME } from '../lib/config.js';
 
 const MIN = 60000;
 const VERSION = process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || 'dev';
@@ -49,8 +49,8 @@ async function state() {
   const birthdays = await settle(upcomingBirthdays(today), []);
   const [cal, weather, joke, items, photos, lanes, notes, news] = await Promise.all([
     settle(cached('calendars', 10 * MIN, (prev) => loadCalendars(prev, googleFeeds(saved))), { byCal: {}, errors: ['calendar unavailable'] }),
-    settle(cached('weather', 15 * MIN, loadWeather)),
-    settle(jokeOfTheDay(today, set.jokeKey)),
+    settle(cached('weather', 15 * MIN, () => loadWeather(set.people.filter((p) => p.kid).map((p) => p.name)))),
+    settle(jokeOfTheDay(today, set.jokeKey, set.jokeAudience)),
     settle(listItems(), []),
     set.albumUrl ? settle(cached('photos', 6 * 60 * MIN, () => loadAlbum(set.albumUrl)), []) : [],
     settle(sql`SELECT uid, lane FROM frame_lanes`, []),
@@ -58,9 +58,9 @@ async function state() {
     set.feeds.length ? settle(cached('news', 15 * MIN, (prev) => loadNews(set.feeds, prev))) : null,
   ]);
   return {
-    version: VERSION, today, tz: TZ, place: HOME.name, household: HOUSEHOLD,
-    people: PEOPLE, family: FAMILY,
-    events: laneEvents(cal.byCal || {}, Object.fromEntries(lanes.map((r) => [r.uid, r.lane]))),
+    version: VERSION, today, tz: TZ, place: HOME.name, household: set.household,
+    people: set.people, family: FAMILY,
+    events: laneEvents(cal.byCal || {}, Object.fromEntries(lanes.map((r) => [r.uid, r.lane])), set.people),
     calendars: { configured: cal.configured || 0, errors: cal.errors || [], reconnect: cal.reconnect || [], addTo: addTargets(saved) },
     weather, items, usuals: USUALS, chores: CHORES, listsLive: useTodoist(),
     joke: joke && { setup: joke.setup, punchline: joke.punchline, emoji: joke.emoji },
@@ -154,6 +154,7 @@ export default {
         await saveSettings(saved);
         // Drop what the change made stale, so the screen's next request picks it up.
         if (['sites', 'addFeed', 'removeFeed'].some((k) => k in body)) await sql`DELETE FROM frame_cache WHERE key = 'news'`;
+        if (['person', 'addPerson', 'removePerson'].some((k) => k in body)) await sql`UPDATE frame_cache SET updated = 'epoch' WHERE key IN ('calendars', 'weather')`;
         if ('album' in body) await sql`DELETE FROM frame_cache WHERE key = 'photos'`;
         if ('jokeKey' in body) await skipJoke();
         return json(view(saved));
@@ -167,7 +168,7 @@ export default {
         const { uid, lane, title } = await request.json();
         if (!uid) return json({ error: 'missing uid' }, 400);
         if (lane === 'auto') await sql`DELETE FROM frame_lanes WHERE uid = ${uid}`;
-        else if (PEOPLE.some((p) => p.id === lane)) {
+        else if (effective(await getSettings()).people.some((p) => p.id === lane)) {
           await sql`INSERT INTO frame_lanes (uid, lane, title) VALUES (${uid}, ${lane}, ${String(title || '').slice(0, 200)})
                     ON CONFLICT (uid) DO UPDATE SET lane = EXCLUDED.lane, updated = now()`;
         } else return json({ error: 'bad lane' }, 400);

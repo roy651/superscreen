@@ -88,9 +88,8 @@ const liveNews = process.argv.includes('--live-news');
 if (liveNews) await refreshNews();
 
 const state = () => ({
-  ...(({ feeds, newsSeconds, fonts, alerts, screensaverMinutes, voiceReplies }) => ({ news: { items: feeds.length ? news : [], seconds: newsSeconds }, fonts, alerts, screensaverMinutes, voiceReplies }))(effective(saved)),
-  version: 'dev', today: todayInTz(), tz: cfg.TZ, place: cfg.HOME.name, household: cfg.HOUSEHOLD,
-  people: cfg.PEOPLE, family: cfg.FAMILY, events: laneEvents(real?.byCal || byCal, lanes),
+  ...(({ feeds, newsSeconds, fonts, alerts, screensaverMinutes, voiceReplies, people, household }) => ({ news: { items: feeds.length ? news : [], seconds: newsSeconds }, fonts, alerts, screensaverMinutes, voiceReplies, people, household }))(effective(saved)),
+  version: 'dev', today: todayInTz(), tz: cfg.TZ, place: cfg.HOME.name,  family: cfg.FAMILY, events: laneEvents(real?.byCal || byCal, lanes, effective(saved).people),
   calendars: { configured: 1, errors: [], reconnect: real?.reconnect || [], addTo: real ? addTargets(saved) : [{ id: 'demo', name: 'יומן לדוגמה', person: a }] }, weather, items, usuals: cfg.USUALS, chores: cfg.CHORES,
   joke: { setup: 'איך קוראים לדינוזאור שישן חזק?', punchline: 'נוחרוזאור!', emoji: '🦕' },
   countdowns: cfg.COUNTDOWNS.filter((c) => c.date >= todayInTz()), photos, notes,

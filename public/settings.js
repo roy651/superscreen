@@ -31,10 +31,51 @@ function googleSection() {
   if (!G.ready) return `<p class="hint">לפני ההתחברות הראשונה צריך הגדרה חד־פעמית ב־Google Cloud. השלבים מופיעים ב־README, תחת ״להתחבר ל־Google״. זו הכתובת שתתבקשו להזין שם:</p><code dir="ltr">${esc(location.origin)}/api/google/callback</code>`;
   return `${G.accounts.length ? '<p class="hint">לכל יומן שתרצו להציג, בחרו של מי הוא.</p>' : '<p class="hint">התחברו כדי לבחור יומנים ולהוסיף אירועים מהמסך. אם Google לא מאפשרת להתחבר מהטאבלט, פתחו את הדף הזה בטלפון.</p>'}
     ${G.accounts.map((a) => `<div class="account"><div class="status"><span dir="ltr">${esc(a.email)}</span><button class="link" data-disconnect="${esc(a.id)}">ניתוק</button></div>
-      ${a.error ? `<p class="error">${a.error === 'reconnect' ? 'החיבור פג. התחברו שוב לחשבון הזה.' : 'לא הצלחנו לקרוא את היומנים כרגע.'}</p>` : a.calendars.map((c) => `<div class="cal"><b dir="${dir(c.name)}">${esc(c.name)}</b><div class="chips" data-account="${esc(a.id)}" data-cal="${esc(c.id)}" data-kind="${c.kind}" data-person="${c.person || ''}">
-        ${G.people.map((p) => `<button class="chip" data-person="${p.id}" aria-pressed="${p.id === c.person}" ${p.id === c.person ? `style="background:${p.color};color:${p.ink}"` : ''}>${esc(p.name)}</button>`).join('')}
+      ${a.error ? `<p class="error">${a.error === 'reconnect' ? 'החיבור פג. התחברו שוב לחשבון הזה.' : 'לא הצלחנו לקרוא את היומנים כרגע.'}</p>` : a.calendars.map((c) => ({ ...c, person: V.people.some((p) => p.id === c.person) ? c.person : null })).map((c) => `<div class="cal"><b dir="${dir(c.name)}">${esc(c.name)}</b><div class="chips" data-account="${esc(a.id)}" data-cal="${esc(c.id)}" data-kind="${c.kind}" data-person="${c.person || ''}">
+        ${V.people.map((p) => `<button class="chip" data-person="${p.id}" aria-pressed="${p.id === c.person}" ${p.id === c.person ? `style="background:${p.color};color:${p.ink}"` : ''}>${esc(p.name)}</button>`).join('')}
         ${c.person ? `<button class="chip" data-work aria-pressed="${c.kind === 'work'}">יומן עבודה</button>` : ''}</div></div>`).join('')}</div>`).join('')}
     <button class="btn" data-google>${G.accounts.length ? 'חיבור חשבון נוסף' : 'התחברות עם Google'}</button>`;
+}
+
+// Family members. Names save when you leave the field; tapping the coloured circle shows the colours.
+let palette = null; // whose colours are showing
+function familySection() {
+  const all = V.people.filter((p) => p.id !== 'family');
+  return `<h2>המשפחה</h2><p class="hint">לכל אחד ואחת יש עמודה וצבע. אירועים שמזכירים ילד או ילדה בשם עוברים לעמודה שלהם.</p>
+    <label class="field">שם המשפחה<input data-household maxlength="40" value="${esc(V.household)}"></label>
+    ${all.map((p) => `<div class="person" data-id="${p.id}"><button class="dot" data-palette aria-label="צבע" aria-expanded="${palette === p.id}" style="background:${p.color};color:${p.ink}">${esc([...p.name][0])}</button>
+      <input data-name maxlength="20" value="${esc(p.name)}" aria-label="שם"><button class="chip" data-kid aria-pressed="${!!p.kid}">ילד/ה</button>${all.length > 1 ? '<button class="link" data-remove>הסרה</button>' : ''}
+      ${palette === p.id ? `<div class="chips colors">${V.colors.map((c) => `<button class="dot" data-color="${c}" aria-label="${c}" aria-pressed="${c === p.color}" style="background:${c}"></button>`).join('')}</div>` : ''}</div>`).join('')}
+    ${all.length < V.maxPeople ? '<form data-form="addPerson"><input name="name" maxlength="20" required placeholder="שם" aria-label="שם"><button class="btn">הוספה</button><p class="error" role="alert"></p></form>' : ''}`;
+}
+async function familyClick(b) {
+  const id = b.closest('[data-id]')?.dataset.id;
+  if (!id) return;
+  if (b.dataset.palette !== undefined) { palette = palette === id ? null : id; $('#family').innerHTML = familySection(); return; }
+  if (b.dataset.remove !== undefined && !b.dataset.sure) { // a second tap confirms
+    b.dataset.sure = '1'; b.textContent = 'להסיר?';
+    setTimeout(() => { delete b.dataset.sure; b.textContent = 'הסרה'; }, 4000);
+    return;
+  }
+  const p = V.people.find((x) => x.id === id);
+  if (b.dataset.color) palette = null;
+  try {
+    await save(b.dataset.remove !== undefined ? { removePerson: id } : { person: { id, ...(b.dataset.color ? { color: b.dataset.color } : { kid: !p.kid }) } });
+  } catch (err) { toast(err.detail || 'לא הצלחנו לשמור'); }
+}
+// Only what changed is redrawn, so moving on to the next field keeps working.
+async function familyInput(el) {
+  const id = el.closest('[data-id]')?.dataset.id;
+  try {
+    await send(id ? { person: { id, name: el.value } } : { household: el.value });
+    if (id) { const p = V.people.find((x) => x.id === id); el.value = p.name; $('[data-palette]', el.parentElement).textContent = [...p.name][0]; }
+    else el.value = V.household;
+    drawGoogle();
+    toast('נשמר');
+  } catch (err) {
+    el.value = id ? V.people.find((x) => x.id === id)?.name : V.household;
+    toast(err.detail || 'לא הצלחנו לשמור');
+  }
 }
 
 const minutes = (m) => (m === 0 ? 'אף פעם' : m === 1 ? 'דקה' : m === 60 ? 'שעה' : `${m} ${m <= 10 ? 'דקות' : 'דקה'}`);
@@ -46,6 +87,7 @@ function render() {
   const groups = [...new Set(V.catalog.map((c) => c.group))];
   $('#main').innerHTML = `
   <div class="col">
+    <section id="family">${familySection()}</section>
     <section id="google"><h2>יומן Google</h2>${googleSection()}</section>
     <section><h2>חדשות</h2><p class="hint">כל הנושאים שתבחרו יתחלפו על המסך.</p>
       ${groups.map((g) => `<h3>${esc(g || 'אתרים נוספים')}</h3><div class="chips">${V.catalog.filter((c) => c.group === g).map((c) => chip('sites', c.id, c.name, V.sites.includes(c.id))).join('')}</div>`).join('')}
@@ -76,8 +118,12 @@ function render() {
   </div>`;
 }
 
+// One request at a time: each one starts from what the last one saved.
+let queue = Promise.resolve();
+const send = (body) => (queue = queue.catch(() => {}).then(async () => { V = await api('settings', { method: 'POST', body }); }));
+
 async function save(body, done = 'נשמר') {
-  V = await api('settings', { method: 'POST', body });
+  await send(body);
   const y = scrollY;
   render();
   scrollTo(0, y);
@@ -89,6 +135,7 @@ $('#main').addEventListener('click', async (ev) => {
   const b = ev.target.closest('button');
   if (!b || b.type === 'submit' && b.form) return;
   if (b.closest('#google')) return googleClick(b);
+  if (b.closest('#family')) return familyClick(b);
   const { key, value } = b.dataset;
   const flip = (list, v) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const body = key === 'sites' ? { sites: flip(V.sites, value) }
@@ -106,7 +153,11 @@ $('#main').addEventListener('click', async (ev) => {
   $('#main').inert = false;
 });
 
+$('#main').addEventListener('change', (ev) => { if (ev.target.matches('[data-name], [data-household]')) familyInput(ev.target); });
+$('#main').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.matches('[data-name], [data-household]')) ev.target.blur(); });
+
 async function googleClick(b) {
+  await queue.catch(() => {});
   const box = b.closest('[data-cal]')?.dataset;
   $('#main').inert = true;
   try {
@@ -129,7 +180,7 @@ $('#main').addEventListener('submit', async (ev) => {
   btn.disabled = true;
   btn.textContent = 'בודק…';
   const d = Object.fromEntries(new FormData(f));
-  try { await save({ [f.dataset.form]: f.dataset.form === 'addFeed' ? d : d.value }, 'מחובר'); } catch (err) {
+  try { await save({ [f.dataset.form]: ['addFeed', 'addPerson'].includes(f.dataset.form) ? d : d.value }, f.dataset.form === 'addPerson' ? 'נוסף' : 'מחובר'); } catch (err) {
     $('.error', f).textContent = err.detail || 'משהו השתבש. נסו שוב.';
     btn.disabled = false;
     btn.textContent = label;
@@ -146,8 +197,9 @@ async function loadGoogle() {
   const page = new URL(location.href), result = page.searchParams.get('google');
   if (result) { page.searchParams.delete('google'); history.replaceState(null, '', page.pathname + page.search); toast(SIGNED[result] || SIGNED.failed); }
   try { G = await api('google'); } catch { G = { error: true }; }
-  $('#google').innerHTML = `<h2>יומן Google</h2>${googleSection()}`; // only this part, so typing elsewhere isn't lost
+  drawGoogle();
 }
+function drawGoogle() { $('#google').innerHTML = `<h2>יומן Google</h2>${googleSection()}`; } // only this part, so typing elsewhere isn't lost
 
 token();
 try { V = await api('settings'); render(); useFonts(V.fonts); loadGoogle(); } catch (err) {
