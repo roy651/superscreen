@@ -8,6 +8,7 @@ import { loadAlbum } from '../lib/photos.js';
 import { loadNews } from '../lib/news.js';
 import { fontsCss } from '../lib/fonts.js';
 import { effective, view, change, SettingsError } from '../lib/settings.js';
+import { googleRoute, googleFeeds, addTargets, addEvent } from '../lib/google.js';
 import { postNote, activeNotes, dismissNote } from '../lib/notes.js';
 import { upcomingBirthdays, saveBirthdays, allBirthdays, deleteBirthday } from '../lib/birthdays.js';
 import { listItems, addItem, toggleItem, deleteItem, clearChecked, useTodoist } from '../lib/lists.js';
@@ -37,12 +38,16 @@ function authorized(request) {
 
 const settle = async (p, fallback = null) => { try { return await p; } catch (err) { console.error(err.message); return fallback; } };
 
+const forgetEvents = () => sql`UPDATE frame_cache SET updated = 'epoch' WHERE key = 'calendars'`; // reload, but keep the old events if that fails
+const googleStore = { get: getSettings, save: async (saved) => { await saveSettings(saved); await forgetEvents(); } };
+
 async function state() {
   const today = todayInTz();
-  const set = effective(await settle(getSettings(), {}));
+  const saved = await settle(getSettings(), {});
+  const set = effective(saved);
   const birthdays = await settle(upcomingBirthdays(today), []);
   const [cal, weather, joke, items, photos, lanes, notes, news] = await Promise.all([
-    settle(cached('calendars', 10 * MIN, loadCalendars), { byCal: {}, errors: ['calendar unavailable'] }),
+    settle(cached('calendars', 10 * MIN, (prev) => loadCalendars(prev, googleFeeds(saved))), { byCal: {}, errors: ['calendar unavailable'] }),
     settle(cached('weather', 15 * MIN, loadWeather)),
     settle(jokeOfTheDay(today, set.jokeKey)),
     settle(listItems(), []),
@@ -55,7 +60,7 @@ async function state() {
     version: VERSION, today, tz: TZ, place: HOME.name, household: HOUSEHOLD,
     people: PEOPLE, family: FAMILY,
     events: laneEvents(cal.byCal || {}, Object.fromEntries(lanes.map((r) => [r.uid, r.lane]))),
-    calendars: { configured: cal.configured || 0, errors: cal.errors || [] },
+    calendars: { configured: cal.configured || 0, errors: cal.errors || [], reconnect: cal.reconnect || [], addTo: addTargets(saved) },
     weather, items, usuals: USUALS, chores: CHORES, listsLive: useTodoist(),
     joke: joke && { setup: joke.setup, punchline: joke.punchline, emoji: joke.emoji },
     countdowns: COUNTDOWNS.filter((c) => c.date >= today),
@@ -83,6 +88,8 @@ export default {
         return json({ ok: true, id });
       } catch (err) { return json({ error: err.message }, 400); }
     }
+    // Google sends people back here without our key; the sign-in cookie proves who asked.
+    if (path === 'google/callback') { await ensureSchema(); return googleRoute(path, request, googleStore); }
     if (!authorized(request)) return json({ error: 'unauthorized' }, 401);
 
     try {
@@ -113,6 +120,15 @@ export default {
         const { id } = await request.json();
         await deleteItem(String(id));
         return json({ items: await listItems() });
+      }
+      if (path === 'google' || path.startsWith('google/')) return await googleRoute(path, request, googleStore);
+      if (path === 'events' && request.method === 'POST') {
+        try { await addEvent(await getSettings(), await request.json()); } catch (err) {
+          if (err instanceof SettingsError) return json({ error: err.message }, 400);
+          throw err;
+        }
+        await forgetEvents();
+        return json(await state());
       }
       if (path === 'settings' && request.method === 'GET') return json(view(await getSettings()));
       if (path === 'settings' && request.method === 'POST') {

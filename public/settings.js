@@ -4,6 +4,7 @@ import { api, token, esc, dir, useFonts } from './shared.js';
 const $ = (s, el = document) => el.querySelector(s);
 const fromWall = new URLSearchParams(location.search).get('from') === 'wall';
 let V = null; // what the server returned (lib/settings.js, view)
+let G = null; // Google accounts and their calendars (lib/google.js, overview); loads after the rest
 
 if (fromWall) {
   $('#back').href = '/';
@@ -19,10 +20,23 @@ function toast(msg) {
   t.textContent = msg;
   t.classList.add('is-on');
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => t.classList.remove('is-on'), 2200);
+  toast.t = setTimeout(() => t.classList.remove('is-on'), msg.length > 20 ? 5000 : 2200);
 }
 
 const chip = (key, value, label, on) => `<button class="chip" data-key="${key}" data-value="${esc(value)}" aria-pressed="${!!on}">${esc(label)}</button>`;
+const SIGNED = { ok: 'החשבון מחובר. עכשיו בחרו יומנים.', denied: 'ההתחברות בוטלה.', partial: 'כדי שהיומן יעבוד צריך לאשר את כל ההרשאות. נסו שוב.', expired: 'ההתחברות לא הושלמה בזמן. נסו שוב.', failed: 'ההתחברות ל־Google נכשלה. נסו שוב.' };
+function googleSection() {
+  if (!G) return '<p class="hint">טוען…</p>';
+  if (G.error) return '<p class="hint">לא הצלחנו לטעון את היומנים. נסו לרענן.</p>';
+  if (!G.ready) return `<p class="hint">לפני ההתחברות הראשונה צריך הגדרה חד־פעמית ב־Google Cloud. השלבים מופיעים ב־README, תחת ״להתחבר ל־Google״. זו הכתובת שתתבקשו להזין שם:</p><code dir="ltr">${esc(location.origin)}/api/google/callback</code>`;
+  return `${G.accounts.length ? '<p class="hint">לכל יומן שתרצו להציג, בחרו של מי הוא.</p>' : '<p class="hint">התחברו כדי לבחור יומנים ולהוסיף אירועים מהמסך. אם Google לא מאפשרת להתחבר מהטאבלט, פתחו את הדף הזה בטלפון.</p>'}
+    ${G.accounts.map((a) => `<div class="account"><div class="status"><span dir="ltr">${esc(a.email)}</span><button class="link" data-disconnect="${esc(a.id)}">ניתוק</button></div>
+      ${a.error ? `<p class="error">${a.error === 'reconnect' ? 'החיבור פג. התחברו שוב לחשבון הזה.' : 'לא הצלחנו לקרוא את היומנים כרגע.'}</p>` : a.calendars.map((c) => `<div class="cal"><b dir="${dir(c.name)}">${esc(c.name)}</b><div class="chips" data-account="${esc(a.id)}" data-cal="${esc(c.id)}" data-kind="${c.kind}" data-person="${c.person || ''}">
+        ${G.people.map((p) => `<button class="chip" data-person="${p.id}" aria-pressed="${p.id === c.person}" ${p.id === c.person ? `style="background:${p.color};color:${p.ink}"` : ''}>${esc(p.name)}</button>`).join('')}
+        ${c.person ? `<button class="chip" data-work aria-pressed="${c.kind === 'work'}">יומן עבודה</button>` : ''}</div></div>`).join('')}</div>`).join('')}
+    <button class="btn" data-google>${G.accounts.length ? 'חיבור חשבון נוסף' : 'התחברות עם Google'}</button>`;
+}
+
 const minutes = (m) => (m === 0 ? 'אף פעם' : m === 1 ? 'דקה' : m === 60 ? 'שעה' : `${m} ${m <= 10 ? 'דקות' : 'דקה'}`);
 const secret = (id, state, on, form) => (state === 'settings'
   ? `<div class="status"><span>✓ ${on}</span><button class="link" data-clear="${id}">ניתוק</button></div>`
@@ -32,6 +46,7 @@ function render() {
   const groups = [...new Set(V.catalog.map((c) => c.group))];
   $('#main').innerHTML = `
   <div class="col">
+    <section id="google"><h2>יומן Google</h2>${googleSection()}</section>
     <section><h2>חדשות</h2><p class="hint">כל הנושאים שתבחרו יתחלפו על המסך.</p>
       ${groups.map((g) => `<h3>${esc(g || 'אתרים נוספים')}</h3><div class="chips">${V.catalog.filter((c) => c.group === g).map((c) => chip('sites', c.id, c.name, V.sites.includes(c.id))).join('')}</div>`).join('')}
       <h3>פידים שהוספתם</h3>
@@ -53,7 +68,7 @@ function render() {
     <section><h2>גופנים</h2><div class="fonts">${V.fontPairs.map((p) => `<button class="font" data-key="fonts" data-value="${p.id}" aria-pressed="${V.fonts === p.id}">
       <span style="font-family:'${p.text}'">${esc(p.label)}<small dir="ltr" style="text-align:right">${p.display} + ${p.text}</small></span><b style="font-family:'${p.display}'">שלום 10:07</b></button>`).join('')}</div></section>
     <section><h2>בדיחות מ־Claude</h2>
-      ${secret('jokeKey', V.jokeKey, 'מפתח מחובר', `<p class="hint">עם מפתח API של Claude תקבלו בדיחות חדשות כל יום. בלעדיו יש רשימה מובנית. המפתח נשמר מוצפן ולא מוצג שוב.</p>
+      ${secret('jokeKey', V.jokeKey, 'מפתח מחובר', `<p class="hint">עם מפתח API של Claude תקבלו בדיחות חדשות כל יום. בלעדיו יש רשימה מובנית. יוצרים מפתח ב־<bdi dir="ltr">platform.claude.com</bdi> ומדביקים כאן. הוא נשמר מוצפן ולא מוצג שוב.</p>
       <form data-form="jokeKey"><input name="value" type="password" dir="ltr" required autocomplete="off" placeholder="sk-ant-…" aria-label="מפתח API של Claude"><button class="btn">חיבור</button><p class="error" role="alert"></p></form>`)}
     </section>
   </div>`;
@@ -71,6 +86,7 @@ async function save(body, done = 'נשמר') {
 $('#main').addEventListener('click', async (ev) => {
   const b = ev.target.closest('button');
   if (!b || b.type === 'submit' && b.form) return;
+  if (b.closest('#google')) return googleClick(b);
   const { key, value } = b.dataset;
   const flip = (list, v) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const body = key === 'sites' ? { sites: flip(V.sites, value) }
@@ -86,6 +102,22 @@ $('#main').addEventListener('click', async (ev) => {
   try { await save(body); } catch (err) { toast(err.detail || 'לא הצלחנו לשמור'); }
   $('#main').inert = false;
 });
+
+async function googleClick(b) {
+  const box = b.closest('[data-cal]')?.dataset;
+  $('#main').inert = true;
+  try {
+    if (b.dataset.google !== undefined) { location.href = (await api('google/start', { method: 'POST', body: { from: fromWall ? 'wall' : '' } })).url; return; }
+    G = b.dataset.disconnect ? await api('google/disconnect', { method: 'POST', body: { account: b.dataset.disconnect } })
+      : await api('google/calendar', { method: 'POST', body: { account: box.account, id: box.cal,
+        person: b.dataset.work !== undefined ? box.person : b.dataset.person === box.person ? null : b.dataset.person,
+        kind: b.dataset.work !== undefined ? (box.kind === 'work' ? 'personal' : 'work') : box.kind } });
+    render();
+    toast('נשמר');
+  } catch (err) { toast(err.status === 400 && err.detail || 'לא הצלחנו לשמור'); }
+  $('#main').inert = false;
+}
+addEventListener('pageshow', (ev) => { if (ev.persisted) $('#main').inert = false; }); // back from Google's page
 
 $('#main').addEventListener('submit', async (ev) => {
   ev.preventDefault();
@@ -107,7 +139,14 @@ samples.rel = 'stylesheet';
 samples.href = 'https://fonts.googleapis.com/css2?family=Rubik:wght@300..900&family=Fredoka:wght@300..700&family=Frank+Ruhl+Libre:wght@300..900&family=Heebo:wght@100..900&family=Assistant:wght@200..800&display=swap';
 document.head.append(samples);
 
+async function loadGoogle() {
+  const page = new URL(location.href), result = page.searchParams.get('google');
+  if (result) { page.searchParams.delete('google'); history.replaceState(null, '', page.pathname + page.search); toast(SIGNED[result] || SIGNED.failed); }
+  try { G = await api('google'); } catch { G = { error: true }; }
+  $('#google').innerHTML = `<h2>יומן Google</h2>${googleSection()}`; // only this part, so typing elsewhere isn't lost
+}
+
 token();
-try { V = await api('settings'); render(); useFonts(V.fonts); } catch (err) {
+try { V = await api('settings'); render(); useFonts(V.fonts); loadGoogle(); } catch (err) {
   $('#loading').textContent = err.status === 401 ? 'כדי להתחבר, פתחו את הדף פעם אחת עם הקישור המלא שכולל את המפתח.' : 'לא הצלחנו לטעון את ההגדרות. נסו לרענן.';
 }

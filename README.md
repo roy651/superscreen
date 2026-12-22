@@ -72,12 +72,26 @@ npm run demo
 
 | מה | איך |
 |---|---|
-| **Google Calendar** | הגדרות היומן ← בחירת יומן ← **שילוב היומן** ← העתקת **הכתובת הסודית בפורמט iCal**. הדביקו אותה במשתנה הסביבה המתאים (למשל `CAL_ALEX_PERSONAL`). כל כתובת iCal מתאימה (iCloud,‏ Outlook וכו׳). |
+| **Google Calendar** | התחברו בדף ההגדרות ובחרו יומנים לפי שם; ההכנה החד־פעמית מופיעה למטה, תחת [להתחבר ל־Google](#להתחבר-ל־google). אפשר גם בלי התחברות: הגדרות היומן ← **שילוב היומן** ← **הכתובת הסודית בפורמט iCal**, והדביקו אותה במשתנה הסביבה המתאים (למשל `CAL_ALEX_PERSONAL`). כך מחברים גם iCloud ו־Outlook, אבל בלי הוספת אירועים מהמסך. |
 | **תמונות** | צרו אלבום משותף ב־Google Photos, צרו קישור, ושימו אותו ב־`ALBUM_URL`. אפשר להוסיף תמונות מהטלפון של כל אחד. (זה קורא את דף השיתוף הציבורי; זו דרך לא רשמית שעלולה להישבר אם Google תשנה משהו. במקרה כזה נשמרת הרשימה התקינה האחרונה.) |
 | **Todoist** (לא חובה) | הגדירו `TODOIST_TOKEN` (ב־Settings → Integrations → Developer), וגם `TODOIST_SHOPPING_PROJECT` ו־`TODOIST_TODO_PROJECT` (מזהה הפרויקט מופיע בכתובת שלו). בלי אלה, הרשימות נשמרות במסד הנתונים שלכם. |
 | **בדיחות חדשות** (לא חובה) | `ANTHROPIC_API_KEY` מתוך [Claude Console](https://console.anthropic.com). מוסיפים אותו ב־Vercel כמשתנה סביבה, אף פעם לא בתוך `lib/config.js`, כי הקובץ גלוי ב־GitHub. עולה שבריר סנט ליום. |
 | **תיבת הודעות ל־AI** (לא חובה) | `INBOX_TOKEN`: מפתח אקראי שני שיכול רק לפרסם הודעות. ראו [docs/ai-inbox.md](docs/ai-inbox.md). |
 | **ימי הולדת** | טענו אותם פעם אחת עם `curl` (למטה), או בקשו מעוזר ה־AI שלכם. |
+
+#### להתחבר ל־Google
+
+הכנה חד־פעמית של כמה דקות, ב־[Google Cloud Console](https://console.cloud.google.com):
+
+1. צרו פרויקט חדש, והפעילו בו את **Google Calendar API** (תחת APIs & Services ← Library).
+2. פתחו את **Google Auth Platform**, מלאו שם ואימייל, ובחרו קהל יעד **External**.
+3. תחת **Audience** לחצו **Publish app**, כדי שהמצב יהיה **In production**. במצב Testing החיבור פג כל 7 ימים.
+4. תחת **Clients** צרו לקוח מסוג **Web application**. ב־**Authorized redirect URIs** הוסיפו `https://your-project.vercel.app/api/google/callback`, וכדי לנסות על המחשב גם `http://localhost:4180/api/google/callback`.
+5. הוסיפו ב־Vercel את `GOOGLE_CLIENT_ID` ואת `GOOGLE_CLIENT_SECRET`, ופרסמו מחדש. לניסיון על המחשב שימו אותם בקובץ `.env` בתיקיית הפרויקט (הוא לא עולה ל־GitHub).
+
+אחר כך, בדף ההגדרות: **התחברות עם Google**, ובחירה של מי כל יומן. כל אחד מבני הבית יכול לחבר חשבון משלו. Google תזהיר שהאפליקציה לא מאומתת; זה צפוי באפליקציה פרטית שלכם, וממשיכים דרך **Advanced**. המסך מבקש רק לקרוא את שמות היומנים, ולקרוא ולכתוב אירועים.
+
+אפשר להתחבר מהטלפון במקום מהטאבלט: החיבור נשמר לכל הבית. Google חוסמת התחברות מתוך חלק מאפליקציות הקיוסק.
 
 טעינת ימי הולדת:
 
@@ -107,6 +121,7 @@ curl -X POST https://your-project.vercel.app/api/birthdays \
 ```
 api/index.js        the one serverless function: /api/state, lists, lanes, inbox, birthdays…
 lib/config.js       your household (edit this)
+lib/google.js       Google sign-in, choosing calendars, adding events
 lib/calendar.js     reads iCal feeds, sorts events into people's columns
 lib/weather.js      Open-Meteo forecast (free, no key) + the plain-Hebrew tip
 lib/lists.js        shopping/to-do, in Postgres or Todoist

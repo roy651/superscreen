@@ -5,14 +5,16 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { laneEvents, todayInTz } from '../lib/calendar.js';
+import { laneEvents, loadCalendars, todayInTz } from '../lib/calendar.js';
 import { loadAlbum } from '../lib/photos.js';
 import { loadWeather } from '../lib/weather.js';
 import { loadNews } from '../lib/news.js';
 import { fontsCss } from '../lib/fonts.js';
+import { googleRoute, googleFeeds, addTargets, addEvent } from '../lib/google.js';
 import { effective, view, change, SettingsError } from '../lib/settings.js';
 import * as cfg from '../lib/config.js';
 
+try { process.loadEnvFile('.env'); } catch {} // optional: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, to try the sign-in
 process.env.FRAME_TOKEN ||= 'demo'; // encrypts what you enter on the settings page; kept in memory only
 let saved = {};
 const PORT = Number(process.env.PORT) || 4180;
@@ -40,6 +42,10 @@ const byCal = { demo: [
   allDay(b, 'יום פיג׳מות בגן', 1), ev(a, 'personal', 'חוג כדורגל', 2, 10, 0, 60),
   ev(b, 'work', 'יום גיבוש', 3, 9, 0, 480), allDay(a, 'סבתא מתארחת', 4, 3), ev(a, 'personal', 'שוק איכרים', 5, 9, 0, 90),
 ] };
+// After signing in to Google and choosing calendars, their real events replace the made-up ones.
+let real = null;
+async function refreshEvents() { real = googleFeeds(saved).length ? await loadCalendars(real, googleFeeds(saved)) : null; }
+const googleStore = { get: async () => saved, save: async (s) => { saved = s; await refreshEvents(); } };
 let lanes = {};
 let items = [
   ...['חלב', 'ביצים', 'בננות', 'קפה', 'סבון כלים', 'נרות יום הולדת'].map((text, i) => ({ list: 'shopping', text, done: i === 3 })),
@@ -83,8 +89,8 @@ if (liveNews) await refreshNews();
 const state = () => ({
   ...(({ feeds, newsSeconds, fonts, alerts, screensaverMinutes }) => ({ news: { items: feeds.length ? news : [], seconds: newsSeconds }, fonts, alerts, screensaverMinutes }))(effective(saved)),
   version: 'dev', today: todayInTz(), tz: cfg.TZ, place: cfg.HOME.name, household: cfg.HOUSEHOLD,
-  people: cfg.PEOPLE, family: cfg.FAMILY, events: laneEvents(byCal, lanes),
-  calendars: { configured: 1, errors: [] }, weather, items, usuals: cfg.USUALS, chores: cfg.CHORES,
+  people: cfg.PEOPLE, family: cfg.FAMILY, events: laneEvents(real?.byCal || byCal, lanes),
+  calendars: { configured: 1, errors: [], reconnect: real?.reconnect || [], addTo: real ? addTargets(saved) : [{ id: 'demo', name: 'יומן לדוגמה', person: a }] }, weather, items, usuals: cfg.USUALS, chores: cfg.CHORES,
   joke: { setup: 'איך קוראים לדינוזאור שישן חזק?', punchline: 'נוחרוזאור!', emoji: '🦕' },
   countdowns: cfg.COUNTDOWNS.filter((c) => c.date >= todayInTz()), photos, notes,
   birthdays: [{ name: 'סבא', date: ymd(at(3, 0)), in: 3, turns: null }],
@@ -97,12 +103,27 @@ http.createServer(async (req, res) => {
   const json = (d) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(d)); };
   let body = '';
   for await (const c of req) body += c;
+  const raw = body;
   body = body && req.headers['content-type']?.includes('json') ? JSON.parse(body) : {};
 
   if (url.pathname.startsWith('/api/')) {
     const p = url.pathname.slice(5);
     if (p === 'fonts.css') { res.setHeader('Content-Type', 'text/css; charset=utf-8'); return res.end(fontsCss(url.searchParams.get('pair'))); }
     if (p === 'version') return json({ version: 'dev' });
+    if (p === 'google' || p.startsWith('google/')) {
+      const r = await googleRoute(p, new Request(`http://${req.headers.host}${req.url}`, { method: req.method, headers: req.headers, body: raw || undefined }), googleStore);
+      res.statusCode = r.status; r.headers.forEach((v, k) => res.setHeader(k, v));
+      return res.end(await r.text());
+    }
+    if (p === 'events') {
+      try {
+        if (real) { await addEvent(saved, body); await refreshEvents(); } else {
+          const [h, m] = (body.time || '0:0').split(':').map(Number), d = Math.round((new Date(`${body.date}T00:00`) - at(0, 0)) / 86400000);
+          byCal.demo.push(body.time ? ev(a, 'personal', body.title, d, h, m, body.minutes) : allDay(a, body.title, d));
+        }
+      } catch (err) { res.statusCode = err instanceof SettingsError ? 400 : 500; return json({ error: err.message }); }
+      return json(state());
+    }
     if (p === 'settings' && req.method === 'GET') return json(view(saved));
     if (p === 'settings') {
       try { saved = await change(saved, body); } catch (err) {

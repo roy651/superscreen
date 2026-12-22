@@ -171,7 +171,8 @@ function renderLanes() {
   const cols = S.people.filter((p) => p.id !== S.family).map((p) =>
     todayColumn(p, today.filter((e) => e.lane === p.id || e.lane === S.family), now)).join('');
   return `<div class="glance" style="--cols:${S.people.filter((p) => p.id !== S.family).length}">
-    <div class="g-head"><div class="label">היום</div><button class="g-week" data-go="week">לכל השבוע ›</button></div>
+    <div class="g-head"><div class="label">היום${S.calendars?.reconnect?.length ? '<a class="g-warn" href="/settings?from=wall">יומן Google התנתק. הקישו כדי להתחבר</a>' : ''}</div>
+      <div class="g-acts">${S.calendars?.addTo?.length ? `<button class="g-add" data-new-event>${ICONS.plus}אירוע חדש</button>` : ''}<button class="g-week" data-go="week">לכל השבוע ›</button></div></div>
     <div class="c-cols">${cols}</div>
   </div>`;
 }
@@ -494,6 +495,56 @@ function openAdd(list) {
   sheet.onclick = (ev) => { if (ev.target === sheet) closeSheet(); };
 }
 
+// New event, saved to a Google calendar chosen in the settings.
+const LENGTHS = [[30, 'חצי שעה'], [60, 'שעה'], [120, 'שעתיים'], [0, 'כל היום']];
+function openNewEvent() {
+  const now = new Date(), next = new Date(+now + 60 * MIN);
+  next.setMinutes(0, 0, 0);
+  const cals = S.calendars.addTo;
+  const pick = { calendar: cals[0].id, date: dayKey(next), minutes: 60 };
+  const days = Array.from({ length: 7 }, (_, i) => addDays(now, i));
+  const chips = (key, list) => `<div class="chips pick">${list.map(([v, label, style]) => `<button type="button" class="chip ${String(pick[key]) === String(v) ? 'on' : ''}" ${style ? `style="${style}"` : ''} data-pick="${key}" data-value="${esc(v)}">${label}</button>`).join('')}`;
+  const sheet = $('#sheet');
+  sheet.innerHTML = `<form class="sheet-card sheet-new">
+    <h2>אירוע חדש</h2>
+    <div class="sheet-row"><input id="evTitle" autocomplete="off" maxlength="200" placeholder="למשל: רופא שיניים" aria-label="שם האירוע"></div>
+    <div class="label">מתי</div>
+    ${chips('date', days.map((d, i) => [dayKey(d), i === 0 ? 'היום' : i === 1 ? 'מחר' : `${dayName(d)} ${d.getDate()}`]))}<input type="date" id="evDate" min="${dayKey(now)}" value="${pick.date}" aria-label="תאריך אחר"></div>
+    <div class="label">שעה ומשך</div>
+    ${chips('minutes', LENGTHS)}<input type="time" id="evTime" value="${pad(next.getHours())}:00" aria-label="שעת התחלה"></div>
+    ${cals.length > 1 ? `<div class="label">יומן</div>${chips('calendar', cals.map((c) => [c.id, `${esc(person(c.person).name)} · ${inline(c.name)}`, colorVars(person(c.person))]))}</div>` : ''}
+    <div class="sheet-end"><p class="sheet-err" role="alert"></p><button type="button" class="btn btn--ghost" data-close>ביטול</button><button class="btn">שמירה</button></div>
+  </form>`;
+  sheet.classList.add('is-on');
+  const mark = (key, v) => {
+    pick[key] = v;
+    sheet.querySelectorAll(`[data-pick=${key}]`).forEach((c) => c.classList.toggle('on', c.dataset.value === String(v)));
+    $('#evTime').hidden = !pick.minutes;
+  };
+  $('#evTitle').oninput = () => { $('.sheet-err', sheet).textContent = ''; };
+  $('#evDate').onchange = (ev) => mark('date', ev.target.value);
+  sheet.onclick = (ev) => {
+    if (ev.target === sheet || ev.target.closest('[data-close]')) return closeSheet();
+    const b = ev.target.closest('[data-pick]');
+    if (!b) return;
+    mark(b.dataset.pick, b.dataset.pick === 'minutes' ? Number(b.dataset.value) : b.dataset.value);
+    if (b.dataset.pick === 'date') $('#evDate').value = pick.date;
+  };
+  sheet.querySelector('form').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const err = $('.sheet-err', sheet), save = $('.sheet-end .btn:last-child', sheet), title = $('#evTitle').value.trim();
+    err.textContent = title ? '' : 'איך קוראים לאירוע?';
+    if (!title) return;
+    save.disabled = true;
+    try {
+      S = await api('events', { method: 'POST', body: { ...pick, title, time: pick.minutes ? $('#evTime').value : null } });
+      closeSheet();
+      render();
+      toast(`נוסף ליומן: ${title}`);
+    } catch (e) { err.textContent = e.detail && e.status === 400 ? e.detail : 'לא הצלחנו לשמור. נסו שוב.'; save.disabled = false; }
+  };
+}
+
 function openEvent(id) {
   const e = S.events.find((x) => x.id === id);
   if (!e) return;
@@ -523,6 +574,8 @@ function openEvent(id) {
   };
 }
 
+document.addEventListener('input', () => { lastTouch = Date.now(); }, true); // typing counts as touching
+
 // ── events ───────────────────────────────────────────────
 document.addEventListener('pointerdown', () => {
   lastTouch = Date.now();
@@ -550,6 +603,7 @@ document.addEventListener('click', async (ev) => {
     return;
   }
   if (t.dataset.add) return openAdd(t.dataset.add);
+  if (t.dataset.newEvent !== undefined) return openNewEvent();
   if (t.dataset.ev) return openEvent(t.dataset.ev);
   if (t.dataset.item) {
     const item = S.items.find((i) => i.id === t.dataset.item);
