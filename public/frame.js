@@ -61,12 +61,37 @@ function renderClock() {
 function renderWeather() {
   const w = S.weather;
   if (!w) return `<div class="wx top"><div class="wx-advice">מזג האוויר יצא לנמנם.</div></div>`;
-  return `<div class="wx top">
+  return `<${w.more ? 'button data-wx' : 'div'} class="wx top">
     <div class="wx-now">${ICONS[w.now.icon]}<span class="wx-temp num">${ltr(`${w.now.t}°`)}</span></div>
     <div class="wx-meta"><b>${esc(w.now.text)}</b><span>${ltr(`${w.lo}° – ${w.hi}°`)} · מרגיש כמו ${ltr(`${w.now.feels}°`)}</span></div>
+    ${w.more ? '<span class="wx-more">לפירוט ›</span>' : ''}
     <div class="wx-advice">${esc(w.advice)}</div>
     <div class="wx-hours">${w.hours.map((h) => `<div class="wx-hour"><span class="lbl">${h.label}</span>${ICONS[h.icon]}<span class="num">${ltr(`${h.t}°`)}</span><span class="pop">${h.pop >= 30 ? `${h.pop}%` : ''}</span></div>`).join('')}</div>
+  </${w.more ? 'button' : 'div'}>`;
+}
+
+const uvWord = (n) => (n >= 8 ? 'גבוה מאוד' : n >= 6 ? 'גבוה' : n >= 3 ? 'בינוני' : 'נמוך');
+function openWeather() {
+  const w = S.weather, m = w.more, now = new Date();
+  const fact = (name, value) => `<div class="wd-fact"><span>${name}</span><b>${value}</b></div>`;
+  const time = (iso) => ltr(iso.slice(11, 16));
+  const lo = Math.min(...w.days.map((d) => d.lo)), span = Math.max(1, Math.max(...w.days.map((d) => d.hi)) - lo);
+  const sheet = $('#sheet');
+  sheet.innerHTML = `<div class="sheet-card sheet-wx">
+    <div class="wd-head">${ICONS[w.now.icon]}<h2>${ltr(`${w.now.t}°`)} ${esc(w.now.text)}</h2><button class="btn btn--ghost" data-close>סגירה</button></div>
+    <div class="wd-facts">${fact('מרגיש כמו', ltr(`${w.now.feels}°`))}${fact('רוח', `${m.wind} ${m.windUnit}`)}${fact('משבים', `${m.gusts} ${m.windUnit}`)}${fact('לחות', ltr(`${m.humidity}%`))}${fact('קרינת UV היום', `${m.uv} · ${uvWord(m.uv)}`)}${fact('זריחה', time(w.sunrise))}${fact('שקיעה', time(w.sunset))}</div>
+    <div class="label">24 השעות הקרובות</div>
+    <div class="wx-hours">${m.hours.map((h) => `<div class="wx-hour"><span class="lbl">${h.label}</span>${ICONS[h.icon]}<span class="num">${ltr(`${h.t}°`)}</span><span class="pop">${h.pop >= 10 ? `${h.pop}%` : ''}</span></div>`).join('')}</div>
+    <div class="label">7 ימים</div>
+    <div class="wd-days">${w.days.map((d) => {
+    const day = new Date(`${d.date}T12:00`);
+    return `<div class="wd-day"><b>${d.date === dayKey(now) ? 'היום' : dayName(day)}</b>${ICONS[d.icon]}<span>${esc(d.text)}</span>
+      <span class="wd-rain">${d.pop >= 10 ? `גשם ${ltr(`${d.pop}%`)}${d.rain ? ` · ${d.rain} מ״מ` : ''}` : ''}</span><span>רוח עד ${d.wind} ${m.windUnit}</span>
+      <span class="num">${ltr(`${d.lo}°`)}</span><i class="wd-bar"><i style="right:${(d.lo - lo) / span * 100}%;width:${Math.max(4, (d.hi - d.lo) / span * 100)}%"></i></i><b class="num">${ltr(`${d.hi}°`)}</b></div>`;
+  }).join('')}</div>
   </div>`;
+  sheet.classList.add('is-on');
+  sheet.onclick = (ev) => { if (ev.target === sheet || ev.target.closest('[data-close]')) closeSheet(); };
 }
 
 function renderJoke() {
@@ -198,14 +223,19 @@ function renderLists() {
   el.querySelectorAll('.items').forEach((x, i) => { x.scrollTop = at[i] || 0; });
 }
 
-// One headline at a time. rotateNews() swaps it in place, so the rest of the screen isn't redrawn.
+// A large headline with the next ones beside it; only one headline when a daily dispatch needs the room. rotateNews() swaps it in place, so the rest of the screen isn't redrawn.
 let newsIdx = 0;
+const newsFirst = () => !!S.news?.items?.length && !isTodayDispatch(S.notes?.digest);
 function renderNews(isNew) {
   const items = S.news?.items || [];
   if (!items.length) return '';
   const h = items[newsIdx % items.length];
-  return `<div class="news ${isNew ? 'is-new' : ''}"><div class="label">חדשות · ${inline(h.site)}${h.at ? ` · ${clk(new Date(h.at))}` : ''}</div>
-    <div class="news-title" dir="${dir(h.title)}">${esc(h.title)}</div></div>`;
+  const after = Array.from({ length: Math.min(S.notes?.reminders?.length ? 2 : 3, items.length - 1) }, (_, i) => items[(newsIdx + 1 + i) % items.length]);
+  const lead = `<div class="label">חדשות · ${inline(h.site)}${h.at ? ` · ${clk(new Date(h.at))}` : ''}</div>
+    <div class="news-title" dir="${dir(h.title)}">${esc(h.title)}</div>`;
+  if (!newsFirst()) return `<div class="news ${isNew ? 'is-new' : ''}">${lead}</div>`;
+  return `<div class="news news--lead ${S.notes?.reminders?.length ? 'news--tight' : ''} ${isNew ? 'is-new' : ''}"><div>${lead}</div>
+    ${after.length ? `<div class="news-after">${after.map((x) => `<div dir="${dir(x.title)}">${esc(x.title)}</div>`).join('')}</div>` : ''}</div>`;
 }
 function rotateNews() {
   const el = $('.news');
@@ -226,10 +256,11 @@ function fitDispatch() {
 }
 
 function renderToday() {
+  const first = newsFirst();
   $('#view-today').innerHTML = `<div class="today">
     ${renderClock()}${renderWeather()}${renderJoke()}
-    <div class="main">${renderNextRow()}${renderLanes()}</div>
-    <div class="side">${renderList('shopping', 'קניות')}${renderList('todo', 'משימות')}${renderNews()}</div>
+    <div class="main ${first ? 'main--news' : ''}">${first ? renderNews() : ''}${renderNextRow()}${renderLanes()}</div>
+    <div class="side">${renderList('shopping', 'קניות')}${renderList('todo', 'משימות')}${first ? '' : renderNews()}</div>
   </div>`;
   fitDispatch();
 }
@@ -702,6 +733,7 @@ document.addEventListener('click', async (ev) => {
   }
   if (t.dataset.add) return openAdd(t.dataset.add);
   if (t.dataset.voice !== undefined) return openVoice();
+  if (t.dataset.wx !== undefined) return openWeather();
   if (t.dataset.newEvent !== undefined) return openNewEvent();
   if (t.dataset.ev) return openEvent(t.dataset.ev);
   if (t.dataset.itemDel) {

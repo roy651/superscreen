@@ -80,7 +80,10 @@ const icons = ['sun', 'sun', 'partly', 'partly', 'cloud', 'rain', 'sun'];
 let weather = {
   now: { t: 18, feels: 17, icon: 'sun', text: 'בהיר' }, hi: 22, lo: 11, advice: 'הפרשי טמפרטורה גדולים היום. כדאי להתלבש בשכבות.',
   hours: ['עכשיו', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'].map((label, i) => ({ label, t: 18 + Math.min(i, 4) - Math.max(0, i - 5), pop: 0, icon: i < 4 ? 'sun' : 'partly', text: '' })),
-  days: Array.from({ length: 7 }, (_, i) => ({ date: ymd(at(i, 0)), hi: 22 - (i % 3) * 2, lo: 11 - (i % 2), pop: icons[i] === 'rain' ? 70 : 0, icon: icons[i], text: '' })),
+  days: Array.from({ length: 7 }, (_, i) => ({ date: ymd(at(i, 0)), hi: 22 - (i % 3) * 2, lo: 11 - (i % 2), pop: icons[i] === 'rain' ? 70 : 0, rain: icons[i] === 'rain' ? 6 : 0, wind: 14 + i, icon: icons[i], text: { sun: 'בהיר', partly: 'מעונן חלקית', cloud: 'מעונן', rain: 'ממטרים' }[icons[i]] })),
+  sunrise: `${ymd(at(0, 0))}T06:34`, sunset: `${ymd(at(0, 0))}T16:41`,
+  more: { humidity: 58, wind: 12, gusts: 24, windUnit: 'קמ״ש', uv: 4,
+    hours: Array.from({ length: 12 }, (_, i) => ({ label: i ? `${(10 + i * 2) % 24}:00` : 'עכשיו', t: [18, 20, 22, 21, 18, 16, 14, 13, 12, 11, 12, 16][i], pop: i > 8 ? 40 : 0, icon: i < 4 ? 'sun' : i < 9 ? 'moon' : 'cloud', text: '' })) },
 };
 if (process.argv.includes('--live-weather')) {
   try { weather = await loadWeather(); } catch { console.log('(offline: using sample weather)'); }
